@@ -1,4 +1,4 @@
-"""Laedt Sentinel-2-Bild und Hoehenmodell (Copernicus GLO-30) nach d/."""
+"""Laedt Sentinel-2-Bild und Hoehenmodell des Umlands (Copernicus GLO-30) nach d/."""
 import rasterio, rasterio.vrt, numpy as np
 from rasterio.warp import reproject, Resampling
 from rasterio.transform import from_origin
@@ -33,5 +33,5 @@ def dem(a):
                 m=out==0; out[m]=o[m]
     np.save(f'd/{name}.npy',out); print(name,out.min(),out.max(),flush=True)
 with ThreadPoolExecutor(6) as ex:
-    fs=[ex.submit(img,a) for a in [('TCI',near,'rgb'),('B08',near,'nir'),('B04',near,'red'),('TCI',far,'rgbfar')]]+[ex.submit(dem,a) for a in [('cop',near,'dcop'),('cop',far,'dfar')]]
+    fs=[ex.submit(img,a) for a in [('TCI',near,'rgb'),('B08',near,'nir'),('B04',near,'red'),('TCI',far,'rgbfar')]]+[ex.submit(dem,a) for a in [('cop',far,'dfar')]]
     for f in fs: f.result()

@@ -22,38 +22,21 @@ def lines(items, n=N):
     for g, w in items: d.line([((x + H) * k, (H - y) * k) for x, y in g.coords], fill=255, width=max(1, round(w * k)))
     return np.asarray(im) / 255.
 
-land, lg = load('land', ['class', 'subtype', 'elevation']); water, wg = load('water', ['class', 'subtype'])
+land, lg = load('land', ['class', 'subtype']); water, wg = load('water', ['class', 'subtype'])
 seg, sg = load('segment', ['subtype', 'class', 'road_flags', 'rail_flags', 'width_rules'])
 B, bg = load('building', ['id', 'names', 'height', 'min_height', 'num_floors', 'class', 'subtype', 'has_parts', 'roof_shape', 'roof_color', 'facade_color', 'sources', 'is_underground'])
 P, pg = load('building_part', ['building_id', 'height', 'min_height', 'num_floors', 'roof_shape', 'roof_height', 'roof_color', 'facade_color', 'is_underground'])
 
-# --- Gelaende: Oberflaechenmodell -> Boden (Gebaeude/Wald herausrechnen) ---
-dsm = np.load('d/dcop.npy').astype(float)
+# --- Gelaende: Laserscan-Bodenmodell des LGL (ohne Gebaeude, Wald und Bruecken) ---
+fine = np.load('d/dgm5.npy').astype(float); dtm = fine.reshape(N, 2, N, 2).mean((1, 3))
 forest = mask([g for o, g in zip(land, lg) if o['class'] in ('forest', 'wood')])
-bmask = nd.uniform_filter((mask(bg) > 0).astype(float), 9)
-opened = nd.gaussian_filter(nd.grey_opening(dsm, 7), 1.6)
-f_soft = nd.gaussian_filter(forest, 2.0)
-w = np.clip(bmask * 5, 0, 1) * (1 - f_soft)
-dtm = nd.gaussian_filter(dsm, 1) * (1 - w) + opened * w - 14 * f_soft
-yy, xx = np.mgrid[0:N, 0:N]
-for o, g in zip(land, lg):      # kartierte Gipfelhoehen: das 30-m-Modell kappt Kuppen
-    if o['class'] == 'peak' and o['elevation'] and max(abs(g.x), abs(g.y)) < H - 300:
-        i, j = (H - g.y) / 10 - .5, (g.x + H) / 10 - .5; e = o['elevation'] - dtm[int(i), int(j)]
-        if 0 < e < 45: dtm += e * np.exp(-((yy - i) ** 2 + (xx - j) ** 2) / 2 / 11 ** 2); print('Gipfel', o['elevation'], round(e, 1))
-wm = mask([g for o, g in zip(water, wg) if o['subtype'] in ('river', 'lake', 'canal', 'reservoir') or o['class'] in ('water', 'lake', 'river', 'reservoir')])
-lab, nl = nd.label(wm > 0)
-for i, s in enumerate(nd.find_objects(lab), 1):     # Seen eben, Fluesse lokal geglaettet
-    m = lab[s] == i
-    if m.sum() < 900: dtm[s][m] = np.percentile(dtm[s][m], 20)
-river = nd.gaussian_filter(dtm * wm, 12) / np.maximum(nd.gaussian_filter(wm, 12), 1e-3)
-big = np.isin(lab, [i for i in range(1, nl + 1) if (lab == i).sum() >= 900]) if nl < 3000 else wm > 0
-bs = nd.gaussian_filter(big.astype(float), 1.2); dtm = dtm * (1 - bs) + (np.minimum(river, dtm + 3) - 1.5) * bs
 road_cut = lines([(g, 22 if o['class'] in ('motorway', 'trunk') else 14) for o, g in zip(seg, sg)
                   if g.geom_type == 'LineString' and o['class'] in ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'standard_gauge') and not flag_ranges(o['road_flags'], 'is_tunnel') and not flag_ranges(o['rail_flags'], 'is_tunnel')])
 canopy = np.clip(nd.gaussian_filter(forest * (1 - road_cut), .6) * 1.15, 0, 1) * (forest > 0)
 q = lambda a: np.round(a).astype(np.int32)
-hq = q(dtm * 10); d = np.diff(hq, axis=1, prepend=0).astype(np.int16)     # Dezimeter, zeilenweise Differenz
-gz('height.txt', d.astype('<i2').tobytes())
+gz('height.txt', np.diff(q(dtm * 10), axis=1, prepend=0).astype('<i2').tobytes())      # Dezimeter, zeilenweise Differenz
+# Feinrelief 5 m als Abweichung vom interpolierten 10-m-Gitter: nur fuer die Schattierung
+gz('relief.txt', np.clip(q((fine - nd.zoom(dtm, 2, order=1, grid_mode=True, mode='nearest')) * 10), -127, 127).astype('i1').tobytes())
 gz('far.txt', np.diff(q(np.load('d/dfar.npy') * 10), axis=1, prepend=0).astype('<i2').tobytes())
 def ground(x, y): return nd.map_coordinates(dtm, [(H - np.asarray(y)) / 10 - .5, (np.asarray(x) + H) / 10 - .5], order=1, mode='nearest')
 for n, lo, la in [('Schlossplatz', 9.18, 48.7786), ('Birkenkopf', 9.1316, 48.7647), ('Fernsehturm', 9.1903, 48.755), ('Grabkapelle', 9.269, 48.7822), ('Neckar', 9.2165, 48.801)]:

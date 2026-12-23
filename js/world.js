@@ -80,9 +80,9 @@ function heights(b, n) {             // Differenzen in Dezimetern -> Meter
 
 export async function createWorld(renderer, scene, quality, progress) {
   const Q = quality, idle = () => new Promise(r => setTimeout(r));
-  let done = 0; const step = p => p.then(x => (progress(++done / 9), x)), D = './data/';
-  const [hb, fb, bb, tb, index, maskT, groundT, farT] = await Promise.all([bin(D + 'height.txt'), bin(D + 'far.txt'), bin(D + 'buildings.txt'), bin(D + 'trees.txt'), fetch(D + 'index.json').then(r => r.json()),
-    fetch(D + 'mask.png').then(r => r.blob()).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })), loadTex(D + 'ground.webp', true, Q.low ? 2048 : 0), loadTex(D + 'far.webp', true, Q.low ? 2048 : 0)].map(step));
+  let done = 0; const step = p => Promise.resolve(p).then(x => (progress(++done / 9.5), x)), D = './data/';
+  const [hb, fb, bb, tb, index, maskT, groundT, farT, relief] = await Promise.all([bin(D + 'height.txt'), bin(D + 'far.txt'), bin(D + 'buildings.txt'), bin(D + 'trees.txt'), fetch(D + 'index.json').then(r => r.json()),
+    fetch(D + 'mask.png').then(r => r.blob()).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })), loadTex(D + 'ground.webp', true, Q.low ? 2048 : 0), loadTex(D + 'far.webp', true, Q.low ? 2048 : 0), Q.low ? null : bin(D + 'relief.txt')].map(step));
   const ground = heights(hb, N), far = heights(fb, 1024);
 
   // Maske: Wasser + Laternen auf die GPU, Kronen fuer Wald und Kollision
@@ -94,12 +94,19 @@ export async function createWorld(renderer, scene, quality, progress) {
   const surf = new Float32Array(N * N), q = mn / N;
   for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) { const c = canopy[(j * q) * mn + i * q] / 255; surf[k] = ground[k] + c * (11 + 4 * Math.sin(i * 12.9898 + j * 78.233)); }
   const hTex = new THREE.DataTexture(surf, N, N, THREE.RedFormat, THREE.FloatType); hTex.needsUpdate = true;
-  const nrm = new Uint8Array(N * N * 4);
-  for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) {
-    const x = surf[k + (i < N - 1)] - surf[k - (i > 0)], z = surf[k + (j < N - 1 ? N : 0)] - surf[k - (j > 0 ? N : 0)], l = Math.hypot(x, z, 20);
-    nrm[k * 4] = 127.5 - x / l * 127; nrm[k * 4 + 1] = 127.5 - z / l * 127; nrm[k * 4 + 2] = canopy[(j * q) * mn + i * q]; nrm[k * 4 + 3] = 255;
+  // Schattierung: Normalen im 5-m-Raster (10-m-Gitter + Feinrelief), auf niedriger Stufe im 10-m-Raster
+  const M = relief ? 2 * N : N, w = 4 * H / M, fine = relief ? new Float32Array(M * M) : surf, qm = mn / M;
+  if (relief) for (let j = 0, k = 0; j < M; j++) {
+    const v = Math.min(Math.max(j / 2 - .25, 0), N - 1.001), r = v | 0, b = v - r;
+    for (let i = 0; i < M; i++, k++) { const u = Math.min(Math.max(i / 2 - .25, 0), N - 1.001), c = u | 0, a = u - c, o = r * N + c; fine[k] = (surf[o] * (1 - a) + surf[o + 1] * a) * (1 - b) + (surf[o + N] * (1 - a) + surf[o + N + 1] * a) * b + (relief[k] << 24 >> 24) / 10; }
   }
-  const nTex = new THREE.DataTexture(nrm, N, N); nTex.minFilter = THREE.LinearMipmapLinearFilter; nTex.magFilter = THREE.LinearFilter; nTex.generateMipmaps = true; nTex.needsUpdate = true;
+  await idle();
+  const nrm = new Uint8Array(M * M * 4);
+  for (let j = 0, k = 0; j < M; j++) for (let i = 0; i < M; i++, k++) {
+    const x = fine[k + (i < M - 1)] - fine[k - (i > 0)], z = fine[k + (j < M - 1 ? M : 0)] - fine[k - (j > 0 ? M : 0)], l = Math.sqrt(x * x + z * z + w * w);
+    nrm[k * 4] = 127.5 - x / l * 127; nrm[k * 4 + 1] = 127.5 - z / l * 127; nrm[k * 4 + 2] = canopy[(j * qm) * mn + i * qm]; nrm[k * 4 + 3] = 255;
+  }
+  const nTex = new THREE.DataTexture(nrm, M, M); nTex.minFilter = THREE.LinearMipmapLinearFilter; nTex.magFilter = THREE.LinearFilter; nTex.generateMipmaps = true; nTex.needsUpdate = true;
   const ns = new Uint8Array(256 * 256 * 4); for (let i = 0; i < ns.length; i++) ns[i] = Math.random() * 255;
   const noise = new THREE.DataTexture(ns, 256, 256); noise.wrapS = noise.wrapT = THREE.RepeatWrapping; noise.minFilter = THREE.LinearMipmapLinearFilter; noise.magFilter = THREE.LinearFilter; noise.generateMipmaps = true; noise.needsUpdate = true; U.uNoise.value = noise;
   const shade = new THREE.DataTexture(new Uint16Array(512 * 512), 512, 512, THREE.RedFormat, THREE.HalfFloatType); shade.minFilter = shade.magFilter = THREE.LinearFilter; shade.needsUpdate = true; U.uShade.value = shade;

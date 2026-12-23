@@ -41,12 +41,14 @@ Nur nötig, wenn sich die Karte ändern soll. Python-Pakete: `pyarrow shapely nu
 
     mkdir -p arbeit/d && cd arbeit
     python ../tools/fetch_osm.py && python ../tools/fetch_raster.py
+    python ../tools/fetch_dgm.py        # rund 1,7 GB
     python ../tools/city.py ../data && python ../tools/texture.py ../data
 
-Was geschätzt ist: Wo weder Höhe noch Geschosszahl kartiert sind, wird die Gebäudehöhe aus der Nachbarschaft abgeleitet. Fassadenfarben, Fenster und Gartenbäume sind weitgehend erfunden, die Wahrzeichen vereinfacht. Das Höhenmodell hat 30 m Auflösung; Gebäude und Wald sind herausgerechnet.
+Was geschätzt ist: Wo weder Höhe noch Geschosszahl kartiert sind, wird die Gebäudehöhe aus der Nachbarschaft abgeleitet. Fassadenfarben, Fenster und Gartenbäume sind weitgehend erfunden, die Wahrzeichen vereinfacht. Das Gelände stammt aus dem Laserscan des Landesamts (DGM1), nur das Umland außerhalb der 20 × 20 km ist gröber (30-m-Modell).
 
 ## Quellen
 
 - Karten- und Gebäudedaten: © OpenStreetMap-Mitwirkende, Overture Maps Foundation (Release 2026-12-16), ODbL
-- Höhen: Copernicus DEM GLO-30, © DLR e.V. 2010–2014 und © Airbus Defence and Space GmbH 2014–2018, bereitgestellt im Rahmen von Copernicus durch die Europäische Union und ESA
+- Gelände im Detailgebiet: Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (https://www.govdata.de/dl-de/by-2-0), DGM1, auf 10 m Gitter und 5 m Schattierung gemittelt
+- Höhen des Umlands: Copernicus DEM GLO-30, © DLR e.V. 2010–2014 und © Airbus Defence and Space GmbH 2014–2018, bereitgestellt im Rahmen von Copernicus durch die Europäische Union und ESA
 - Bodenfarben: enthält veränderte Copernicus-Sentinel-Daten 2026
