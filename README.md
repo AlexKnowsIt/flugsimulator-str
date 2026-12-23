@@ -91,3 +91,13 @@ Musik: „Jingle Bells“ (J. L. Pierpont, 1857, gemeinfrei), eigene Bearbeitung
 - Gelände im Detailgebiet: Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (https://www.govdata.de/dl-de/by-2-0), DGM1, auf 10 m Gitter und 5 m Schattierung gemittelt
 - Höhen des Umlands: Copernicus DEM GLO-30, © DLR e.V. 2010–2014 und © Airbus Defence and Space GmbH 2014–2018, bereitgestellt im Rahmen von Copernicus durch die Europäische Union und ESA
 - Bodenfarben: enthält veränderte Copernicus-Sentinel-Daten 2026
+
+## Lizenz
+
+Der eigene Code, die Texte und die Screenshots stehen unter der [PolyForm Noncommercial License 1.0.0](LICENSE). Kopieren, ändern und weitergeben ist für nicht kommerzielle Zwecke erlaubt, kommerzielle Nutzung nicht. Wer Kopien weitergibt, muss die Lizenz und die Zeile aus [NOTICE](NOTICE) mitgeben. Maßgeblich ist der englische Lizenztext. Anfragen zur kommerziellen Nutzung bitte als Issue in diesem Repository.
+
+Ausgenommen sind fremde Bestandteile, für sie gelten die Bedingungen ihrer Urheber:
+
+- Daten in `data/`: die unter [Quellen](#quellen) genannten Lizenzen. Die aus OpenStreetMap und Overture abgeleiteten Daten stehen unter der [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), die auch kommerzielle Nutzung erlaubt.
+- three.js in `js/vendor/`: MIT, siehe [THREE-LICENSE](js/vendor/THREE-LICENSE)
+- `film/stimme.wav`: erzeugt mit Piper und Thorsten-Voice (CC0)
