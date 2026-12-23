@@ -1,5 +1,5 @@
 // Baut Gebaeude- und Baumgeometrie je Kachel sowie die Gelaendeschatten, damit das Bild nicht ruckelt.
-import { ShapeUtils, Vector2 } from './vendor/three.module.js';
+import { ShapeUtils, Vector2 } from './vendor/three.core.js';
 let H, C, CS, N, ground, surf, bld, idx, trees, treeOff, canopy, cN;
 
 const bil = (f, x, z) => {

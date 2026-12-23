@@ -254,13 +254,22 @@ export async function createWorld(renderer, scene, quality, progress) {
   }
 
   // ---------- Nachladen im Hintergrund ----------
-  const wu = new URL('./worker.js', import.meta.url).href; let W;
-  try { W = new Worker(wu, { type: 'module' }); } catch { W = new Worker(URL.createObjectURL(new Blob([`import ${JSON.stringify(wu)};`], { type: 'text/javascript' })), { type: 'module' }); }
-  W.onerror = e => { console.error('worker', e.message); progress(-1); };
-  W.postMessage({ t: 'init', H, C, N, ground, surf, bld: bb, idx: index.buildings, trees: tb, cnt: index.trees, canopy, cN: mn });
+  // Manche eingebetteten Seiten verbieten Worker von der eigenen Adresse; dann Quelltext selbst laden und als Blob starten.
+  const at_ = f => new URL(f, import.meta.url).href, text = f => fetch(at_(f)).then(r => r.text()); let W, alive = false;
+  const open = async blob => {
+    const retry = () => { if (alive) return console.error('Worker-Fehler'); if (blob) return progress(-1); W = null; chunks.clear(); busy = 0; shadeBusy = false; open(true); };
+    try {
+      if (blob) { const [core, own] = await Promise.all([text('./vendor/three.core.js'), text('./worker.js')]); W = new Worker(URL.createObjectURL(new Blob([core.replace(/^export \{[^}]*\};?/m, ''), own.replace(/^import .*$/m, '')], { type: 'text/javascript' }))); }
+      else W = new Worker(at_('./worker.js'), { type: 'module' });
+    } catch { return retry(); }
+    W.onerror = retry; W.onmessage = onMsg;
+    W.postMessage({ t: 'init', H, C, N, ground, surf, bld: bb, idx: index.buildings, trees: tb, cnt: index.trees, canopy, cN: mn });
+    if (blob) askShade(sunState);
+  };
   const chunks = new Map(); let busy = 0, shadeBusy = false, shadeWant = null, shadowPos = new V3(1e9), shadowDirty = true, hiBusy = 0;
-  const askShade = s => { if (shadeBusy) { shadeWant = s; return; } shadeBusy = true; const h = Math.hypot(s.dir.x, s.dir.z) || 1; W.postMessage({ t: 'shadow', dx: s.dir.x / h, dz: s.dir.z / h, tan: Math.tan(Math.max(s.alt, .35) * Math.PI / 180) }); };
-  W.onmessage = ({ data: d }) => {
+  const askShade = s => { if (!W) return; if (shadeBusy) { shadeWant = s; return; } shadeBusy = true; const h = Math.hypot(s.dir.x, s.dir.z) || 1; W.postMessage({ t: 'shadow', dx: s.dir.x / h, dz: s.dir.z / h, tan: Math.tan(Math.max(s.alt, .35) * Math.PI / 180) }); };
+  const onMsg = ({ data: d }) => {
+    alive = true;
     if (d.t === 'shadow') { const a = shade.image.data; for (let i = 0; i < a.length; i++) a[i] = THREE.DataUtils.toHalfFloat(d.o[i]); shade.needsUpdate = true; shadeBusy = false; if (shadeWant) { const s = shadeWant; shadeWant = null; askShade(s); } return; }
     busy--; const { b, tr } = d, k = chunks.get(d.r * C + d.c), at = (A, n, nn) => new THREE.BufferAttribute(A, n, nn);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', at(b.pos, 4)); g.setAttribute('normal', at(b.nor, 4, true)); g.setAttribute('color', at(b.col, 4, true)); g.setAttribute('aB', at(b.aux, 2)); g.setIndex(at(b.ind, 1));
@@ -275,7 +284,7 @@ export async function createWorld(renderer, scene, quality, progress) {
   };
 
   const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), tmp = new V3(), fwd = new V3();
-  let sunState = sunAt(14);
+  let sunState = sunAt(14); open(false);
   const api = {
     groundAt, surfAt, index, lmMat, Solid, sun, groundT,
     get ready() { return chunks.size - busy; },
@@ -304,7 +313,7 @@ export async function createWorld(renderer, scene, quality, progress) {
         if (k.b) { k.b.visible = d < Q.view * 1.1; const n = d < 1900 * Q.lod ? 4 : d < 4000 * Q.lod ? 3 : d < 7500 * Q.lod ? 2 : 1; k.b.geometry.setDrawRange(0, k.cuts[n]); }
         if (k.t) { const lod = d < 1 ? 0 : d < 260 * Q.lod ? 1 : 2, near = d < 2000 * Q.lod, vis = d < 5200 * Q.lod; k.t.forEach((m, i) => { m.visible = vis && i === lod; m.geometry.instanceCount = near ? k.all : k.solo; }); }
       }
-      if (best && busy < 3) { chunks.set(best[2], {}); busy++; W.postMessage({ t: 'chunk', r: best[0], c: best[1] }); }
+      if (best && W && busy < 3) { chunks.set(best[2], {}); busy++; W.postMessage({ t: 'chunk', r: best[0], c: best[1] }); }
       // Schattenkarte wandert mit
       cam.getWorldDirection(fwd); fwd.y = 0; tmp.copy(p).addScaledVector(fwd.normalize(), Q.sr * .75); tmp.y = groundAt(tmp.x, tmp.z);
       const need = Q.shadow && sunState.alt > .6; sun.castShadow = !!need;
