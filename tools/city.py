@@ -1,5 +1,5 @@
 """Gelaende, Gebaeude, Baeume, Bruecken, Laternen, Ortsnamen -> ../data/. Aufruf aus dem Datenordner."""
-import sys, os, json, gzip, struct, re, math
+import sys, os, json, gzip, base64, struct, re, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
 from scipy import ndimage as nd
@@ -7,7 +7,7 @@ from scipy.spatial import cKDTree
 from PIL import Image, ImageDraw
 from collections import defaultdict
 OUT = sys.argv[1]; rng = np.random.default_rng(7)
-gz = lambda n, b: (open(f'{OUT}/{n}', 'wb').write(gzip.compress(bytes(b), 9)), print(n, os.path.getsize(f'{OUT}/{n}') // 1024, 'KB', flush=True))
+gz = lambda n, b: (open(f'{OUT}/{n}', 'wb').write(base64.b64encode(gzip.compress(bytes(b), 9))), print(n, os.path.getsize(f'{OUT}/{n}') // 1024, 'KB', flush=True))
 
 N = 2048
 def mask(geoms, n=N):
@@ -53,8 +53,8 @@ road_cut = lines([(g, 22 if o['class'] in ('motorway', 'trunk') else 14) for o, 
 canopy = np.clip(nd.gaussian_filter(forest * (1 - road_cut), .6) * 1.15, 0, 1) * (forest > 0)
 q = lambda a: np.round(a).astype(np.int32)
 hq = q(dtm * 10); d = np.diff(hq, axis=1, prepend=0).astype(np.int16)     # Dezimeter, zeilenweise Differenz
-gz('height.bin', d.astype('<i2').tobytes())
-gz('far.bin', np.diff(q(np.load('d/dfar.npy') * 10), axis=1, prepend=0).astype('<i2').tobytes())
+gz('height.txt', d.astype('<i2').tobytes())
+gz('far.txt', np.diff(q(np.load('d/dfar.npy') * 10), axis=1, prepend=0).astype('<i2').tobytes())
 def ground(x, y): return nd.map_coordinates(dtm, [(H - np.asarray(y)) / 10 - .5, (np.asarray(x) + H) / 10 - .5], order=1, mode='nearest')
 for n, lo, la in [('Schlossplatz', 9.18, 48.7786), ('Birkenkopf', 9.1316, 48.7647), ('Fernsehturm', 9.1903, 48.755), ('Grabkapelle', 9.269, 48.7822), ('Neckar', 9.2165, 48.801)]:
     x, y = T.transform(lo, la); print(n, ground([x - CX], [y - CY]).round(1))
@@ -165,7 +165,7 @@ for r in range(C):
         for v, ev, rh, mn, t, ang, fc, rc, fl, _ in L:
             buf += struct.pack('<BBBBHHH', len(v), t, fl, int(ang / math.pi * 255), int(ev * 10), int(rh * 10), max(0, int(mn * 10))) + bytes(int(x) for x in fc) + bytes(int(x) for x in rc)
             buf += np.round((v - [ox, oy]) * [10, -10]).clip(-32000, 32000).astype('<i2').tobytes()
-gz('buildings.bin', buf)
+gz('buildings.txt', buf)
 
 # --- Baeume ausserhalb des Waldes: kartierte Einzelbaeume + Gartenbaeume nach NDVI ---
 nir, red = np.load('d/nir.npy')[0].astype(float), np.load('d/red.npy')[0].astype(float)
@@ -189,7 +189,7 @@ allp = np.vstack([np.array(pts), keep]); allp = allp[(np.abs(allp) < H - 5).all(
 cid = ((H - allp[:, 1]) // cs).astype(int) * C + ((allp[:, 0] + H) // cs).astype(int); o_ = np.argsort(cid, kind='stable')
 cnt = np.bincount(cid, minlength=C * C).tolist()
 u = np.round((allp[o_] + H) / (2 * H) * 65535).astype('<u2')
-gz('trees.bin', u[:, 0].tobytes() + u[:, 1].tobytes() + (size[o_] * 100).astype('u1').tobytes())
+gz('trees.txt', u[:, 0].tobytes() + u[:, 1].tobytes() + (size[o_] * 100).astype('u1').tobytes())
 
 # --- Bruecken ---
 WID = {'motorway': 15, 'trunk': 13, 'primary': 12, 'secondary': 10, 'tertiary': 9, 'residential': 7, 'unclassified': 7, 'living_street': 6, 'service': 5, 'standard_gauge': 9, 'light_rail': 7, 'tram': 7}

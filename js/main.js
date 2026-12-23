@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id), clamp = THREE.MathUtils.clamp, lerp
 const store = { get: (k, d) => { try { return localStorage.getItem('str.' + k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('str.' + k, v); } catch { /* privater Modus */ } } };
 
 const coarse = matchMedia('(pointer:coarse)').matches, qn = store.get('q', coarse ? 'low' : 'mid');
-const Q = { low: { low: true, shadow: 0, sr: 900, view: 7000, hi: 1500, lod: .6, dpr: 1 }, mid: { shadow: 2048, sr: 1100, view: 14000, hi: 2600, lod: 1, dpr: 1.25 }, high: { shadow: 4096, sr: 1700, view: 22000, hi: 4200, lod: 1.6, dpr: 2 } }[qn] || {};
+const Q = { low: { low: true, shadow: 0, sr: 900, view: 7000, hi: 1500, lod: .6, dpr: 1 }, mid: { shadow: 2048, sr: 1100, view: 14000, hi: 2600, lod: 1, dpr: 1.25 }, high: { shadow: 4096, sr: 1700, view: 22000, hi: 3600, lod: 1.5, dpr: 2 } }[qn] || {};
 $('qual').value = qn; $('qual').onchange = e => { store.set('q', e.target.value); location.reload(); };
 $('inv').checked = store.get('inv', '0') === '1'; $('inv').onchange = e => store.set('inv', e.target.checked ? '1' : '0');
 
@@ -21,7 +21,7 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 1, .4, 90
 const resize = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, Q.dpr)); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = innerWidth < innerHeight ? 72 : 52; cam.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
 
-const world = await createWorld(renderer, scene, Q, p => { $('load').firstElementChild.style.width = p * 100 + '%'; }).catch(e => { console.error(e); fail(location.protocol === 'file:' ? 'Bitte über einen lokalen Webserver öffnen, siehe README.' : 'Die Stadtdaten konnten nicht geladen werden. Bitte neu laden.'); throw e; });
+const world = await createWorld(renderer, scene, Q, p => { if (p < 0) return fail('Die Stadt konnte nicht aufgebaut werden. Bitte einen aktuellen Browser verwenden.'); $('load').firstElementChild.style.width = p * 100 + '%'; }).catch(e => { console.error(e); fail(location.protocol === 'file:' ? 'Bitte über einen lokalen Webserver öffnen, siehe README.' : 'Die Stadtdaten konnten nicht geladen werden. Bitte neu laden.'); throw e; });
 world.U = U; const kit = buildLandmarks(world, scene), propeller = buildPlane(atmo); propeller.dist = 20; propeller.eye = [-.24, .66, -.02]; scene.add(propeller.group);
 let plane = propeller, sleigh = null, fest = null, xmas = false;      // Schlitten und Weihnachtsmarkt entstehen erst bei Bedarf
 
@@ -130,9 +130,14 @@ function hud(dt) {
 }
 
 // ---------- Schleife ----------
-setTime(store.get('demo', 0) ? 14 : 19.4); let orbit = 2.2, prev = performance.now(), ready = false;
+setTime(store.get('demo', 0) ? 14 : 19.4); // Selbstregelung: laeuft es unter etwa 38 Bildern/s, sinken Aufloesung und Detailweite schrittweise
+let gt = 0, gn = 0; const govern = ms => {
+  if (document.hidden || ms > 500 || store.get('auto', '1') === '0') return; gt += ms; if (++gn < 20 || gt < 2500) return; const avg = gt / gn; gt = gn = 0;
+  if (avg > 26 && (Q.dpr > .6 || Q.lod > .5)) { Q.dpr = Math.max(.6, Math.min(Q.dpr, devicePixelRatio) * .82); Q.lod = Math.max(.5, Q.lod * .85); resize(); }
+};
+let orbit = 2.2, prev = performance.now(), ready = false;
 function frame(now) {
-  const dt = Math.min((now - prev) / 1000, .1); prev = now;
+  if (running) govern(now - prev); const dt = Math.min((now - prev) / 1000, .1); prev = now;
   if (running) { if (!paused && !$('sights').open) { const n = keys.has('Space') ? 4 : 1; for (let i = 0; i < n; i++) fly(dt); } camera(dt); }
   else { orbit += dt * .02; const x = -400, z = -900; cam.position.set(x + Math.sin(orbit) * 2300, 640, z + Math.cos(orbit) * 2300); cam.lookAt(x, 270, z); plane.group.visible = false; }
   if (running) plane.group.visible = cs.view !== 2;
@@ -140,5 +145,6 @@ function frame(now) {
   if (!ready && world.ready > 5) { ready = true; $('goDay').disabled = $('goSun').disabled = $('goX').disabled = false; $('msg').textContent = 'Bereit.'; $('load').firstElementChild.style.width = '100%'; }
   requestAnimationFrame(frame);
 }
+V.addEventListener('webglcontextlost', e => { e.preventDefault(); note('Grafikspeicher erschöpft. Bitte neu laden und „Grafik: Niedrig“ wählen.'); noteT = 1e9; });
 requestAnimationFrame(frame);
-window.sim = { s, cs, cam, world, renderer, goto, setTime, view, start, SIGHTS, U };      // fuer Tests und Neugierige in der Konsole
+window.sim = { s, cs, cam, scene, world, renderer, goto, setTime, view, start, SIGHTS, U };      // fuer Tests und Neugierige in der Konsole

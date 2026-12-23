@@ -67,10 +67,9 @@ export function sunAt(hour, xmas) {  // 13. August (Sommerzeit) oder 24. Dezembe
 const loadTex = (url, srgb = true, size) => fetch(url).then(r => { if (!r.ok) throw Error(url); return r.blob(); }).then(b => createImageBitmap(b, { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(size && { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' }) })).then(im => {
   const t = new THREE.Texture(im); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t;
 });
-async function bin(url) {            // .bin = gzip
+async function bin(url) {            // gzip als Base64-Text, damit jeder Webspace die Datei unveraendert ausliefert
   const r = await fetch(url); if (!r.ok) throw Error(url + ' ' + r.status);
-  const raw = new Uint8Array(await r.arrayBuffer());
-  if (raw[0] !== 31 || raw[1] !== 139) return raw;      // Server hat bereits entpackt
+  const t = atob(await r.text()), raw = new Uint8Array(t.length); for (let i = 0; i < raw.length; i++) raw[i] = t.charCodeAt(i);
   return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
 function heights(b, n) {             // Differenzen in Dezimetern -> Meter
@@ -82,7 +81,7 @@ function heights(b, n) {             // Differenzen in Dezimetern -> Meter
 export async function createWorld(renderer, scene, quality, progress) {
   const Q = quality, idle = () => new Promise(r => setTimeout(r));
   let done = 0; const step = p => p.then(x => (progress(++done / 9), x)), D = './data/';
-  const [hb, fb, bb, tb, index, maskT, groundT, farT] = await Promise.all([bin(D + 'height.bin'), bin(D + 'far.bin'), bin(D + 'buildings.bin'), bin(D + 'trees.bin'), fetch(D + 'index.json').then(r => r.json()),
+  const [hb, fb, bb, tb, index, maskT, groundT, farT] = await Promise.all([bin(D + 'height.txt'), bin(D + 'far.txt'), bin(D + 'buildings.txt'), bin(D + 'trees.txt'), fetch(D + 'index.json').then(r => r.json()),
     fetch(D + 'mask.png').then(r => r.blob()).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })), loadTex(D + 'ground.webp', true, Q.low ? 2048 : 0), loadTex(D + 'far.webp', true, Q.low ? 2048 : 0)].map(step));
   const ground = heights(hb, N), far = heights(fb, 1024);
 
@@ -222,7 +221,7 @@ export async function createWorld(renderer, scene, quality, progress) {
 
   // ---------- Baeume ----------
   const crown = det => { const g = new THREE.IcosahedronGeometry(1, det), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = new V3().fromBufferAttribute(p, i), k = 1 + .16 * Math.sin(v.x * 7.1 + v.y * 3.3) * Math.cos(v.z * 6.3); p.setXYZ(i, v.x * k, v.y * k * 1.12, v.z * k); } g.computeVertexNormals(); for (let i = 0; i < p.count; i++) { const v = new V3().fromBufferAttribute(p, i).normalize(); g.attributes.normal.setXYZ(i, ...v.toArray().map((a, j) => a * .75 + [g.attributes.normal.getX(i), g.attributes.normal.getY(i), g.attributes.normal.getZ(i)][j] * .25)); } return g; };
-  const tGeo = [crown(2), crown(1), crown(0)];
+  const tGeo = [crown(Q.low ? 0 : 1), crown(Q.low ? 0 : 1), crown(0)];
   const tMat = atmo(new THREE.MeshLambertMaterial(), {
     key: 'tree', vHead: 'attribute vec4 aT; varying float vS; varying float vYy;',
     vPos: 'float hs = fract(sin(dot(aT.xz, vec2(12.9898, 78.233))) * 43758.5453); float cs = cos(hs * 6.28), sn = sin(hs * 6.28); vec3 transformed = position; transformed.xz = mat2(cs, sn, -sn, cs) * transformed.xz; transformed = transformed * aT.w * vec3(1., .85 + hs * .5, 1.) + aT.xyz; vS = hs; vYy = position.y;',
@@ -255,7 +254,9 @@ export async function createWorld(renderer, scene, quality, progress) {
   }
 
   // ---------- Nachladen im Hintergrund ----------
-  const W = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); W.onerror = e => console.error('worker', e.message);
+  const wu = new URL('./worker.js', import.meta.url).href; let W;
+  try { W = new Worker(wu, { type: 'module' }); } catch { W = new Worker(URL.createObjectURL(new Blob([`import ${JSON.stringify(wu)};`], { type: 'text/javascript' })), { type: 'module' }); }
+  W.onerror = e => { console.error('worker', e.message); progress(-1); };
   W.postMessage({ t: 'init', H, C, N, ground, surf, bld: bb, idx: index.buildings, trees: tb, cnt: index.trees, canopy, cN: mn });
   const chunks = new Map(); let busy = 0, shadeBusy = false, shadeWant = null, shadowPos = new V3(1e9), shadowDirty = true, hiBusy = 0;
   const askShade = s => { if (shadeBusy) { shadeWant = s; return; } shadeBusy = true; const h = Math.hypot(s.dir.x, s.dir.z) || 1; W.postMessage({ t: 'shadow', dx: s.dir.x / h, dz: s.dir.z / h, tan: Math.tan(Math.max(s.alt, .35) * Math.PI / 180) }); };
@@ -299,8 +300,9 @@ export async function createWorld(renderer, scene, quality, progress) {
       for (let r = 0; r < C; r++) for (let c = 0; c < C; c++) {
         const cx = -H + (c + .5) * CS, cz = -H + (r + .5) * CS, d = Math.hypot(Math.max(Math.abs(p.x - cx) - CS / 2, 0), Math.max(Math.abs(p.z - cz) - CS / 2, 0)), id = r * C + c, k = chunks.get(id);
         if (!k) { if (d < bd) { bd = d; best = [r, c, id]; } continue; }
+        if (Q.low && d > Q.view * 1.5 && (k.b || k.t)) { for (const m of [k.b, ...(k.t || [])]) if (m) { scene.remove(m); m.geometry.dispose(); } chunks.delete(id); continue; }      // Speicher auf Handys freigeben
         if (k.b) { k.b.visible = d < Q.view * 1.1; const n = d < 1900 * Q.lod ? 4 : d < 4000 * Q.lod ? 3 : d < 7500 * Q.lod ? 2 : 1; k.b.geometry.setDrawRange(0, k.cuts[n]); }
-        if (k.t) { const lod = d < 60 * Q.lod ? 0 : d < 900 * Q.lod ? 1 : 2, near = d < 2300 * Q.lod, vis = d < 5200 * Q.lod; k.t.forEach((m, i) => { m.visible = vis && i === lod; m.geometry.instanceCount = near ? k.all : k.solo; }); }
+        if (k.t) { const lod = d < 1 ? 0 : d < 260 * Q.lod ? 1 : 2, near = d < 2000 * Q.lod, vis = d < 5200 * Q.lod; k.t.forEach((m, i) => { m.visible = vis && i === lod; m.geometry.instanceCount = near ? k.all : k.solo; }); }
       }
       if (best && busy < 3) { chunks.set(best[2], {}); busy++; W.postMessage({ t: 'chunk', r: best[0], c: best[1] }); }
       // Schattenkarte wandert mit

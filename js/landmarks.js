@@ -46,8 +46,8 @@ export function buildLandmarks(world, scene) {
   { const t = at(3086, 2478, 141), P = 96, el = (g, f) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) f(p, i); g.computeVertexNormals(); return g; };
     const band = (r0, r1, y0, y1, col, wave = 0) => t.add(el(new THREE.CylinderGeometry(1, 1, 1, P, 1, true), (p, i) => { const a = Math.atan2(p.getZ(i), p.getX(i)), top = p.getY(i) > 0, r = top ? r1 : r0, c = Math.cos(a), s = Math.sin(a), e = .62, X = Math.sign(c) * Math.abs(c) ** e, Z = Math.sign(s) * Math.abs(s) ** e; p.setXYZ(i, X * r[0], (top ? y1 : y0) + (wave && !top ? wave * Math.abs(Math.sin(a * 24)) : 0), Z * r[1]); }), col);
     t.box(116, .5, 78, 0, .2, 0, [74, 132, 52]); for (const [w, d, x, z] of [[105, .5, 0, 34], [105, .5, 0, -34], [.5, 68, 52.5, 0], [.5, 68, -52.5, 0], [.5, 68, 0, 0]]) t.box(w, .1, d, x, .7, z, white);
-    band([60, 41], [96, 74], .5, 15, [186, 36, 40]); band([98, 76], [124, 100], 17, 33, [176, 172, 170]); band([126, 102], [130, 106], 0, 34, [150, 154, 158]); band([124, 100], [130, 106], 33, 34, white);
-    band([64, 46], [130, 107], 33, 38, [236, 238, 240], 1.6); band([63, 45], [64, 46], 30, 33, [200, 206, 210]); }
+    band([60, 41], [96, 74], .5, 15, [186, 36, 40]); band([98, 76], [124, 100], 17, 33, [176, 172, 170]); band([126, 102], [130, 106], 0, 37.6, [150, 154, 158]); band([126, 103], [130, 107], 37.4, 38.2, white);
+    band([64, 46], [130, 107], 33, 38, [236, 238, 240]); band([63, 45], [64, 46], 30, 33, [200, 206, 210]); }
   // Gaskessel Gaisburg: 102,5 m, 67 m Durchmesser
   { const t = at(2177, 2034); t.cyl(33.5, 33.5, 92, 0, [178, 186, 186], PLAIN, 48); for (let y = 11; y < 92; y += 11.5) t.cyl(34.3, 34.3, .7, y, [140, 148, 150], PLAIN, 48); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.2832; t.box(.8, 92, .8, Math.cos(a) * 33.8, 0, Math.sin(a) * 33.8, [148, 156, 158]); } t.dome(33.5, 8, 92, [160, 168, 168], 0, 0, 48); t.cyl(4, 4, 3, 99.4, steel); }
   // Killesbergturm: Seilnetzturm mit vier Plattformen
@@ -116,8 +116,8 @@ export const SIGHTS = [
   ['Altes Schloss & Stiftskirche', -815, 760, 35, 900, 95, 170, 'Renaissancehof, Schillerplatz und die zwei ungleichen Kirchtürme'],
   ['Rathaus & Marktplatz', -886, 555, 75, 800, 40, 170, 'Rathausturm mit Uhr, dahinter Süden und Karlshöhe'],
   ['Feuerbach', -2350, 4350, 60, 1900, 175, 330, 'Stadtbezirk im Feuerbachtal zwischen Killesberg und Lemberg'],
-  ['Fernsehturm', 17, -1587, 225, 1300, 350, 190, '1956, 216,6 m – der erste Fernsehturm aus Stahlbeton'],
-  ['Grabkapelle Württemberg', 5782, 1352, 35, 1100, 70, 110, 'Rotenberg über Untertürkheim, 1820–24 für Königin Katharina'],
+  ['Fernsehturm', 17, -1587, 225, 850, 345, 190, '1956, 216,6 m – der erste Fernsehturm aus Stahlbeton'],
+  ['Grabkapelle Württemberg', 5782, 1352, 35, 750, 235, 75, 'Rotenberg über Untertürkheim, 1820–24 für Königin Katharina'],
   ['Hauptbahnhof', -533, 1481, 75, 1300, 60, 260, 'Bonatzbau mit Turm, dahinter die Lichtaugen des neuen Bahnhofs'],
   ['MHPArena & Wasen', 3086, 2478, 50, 1500, 130, 260, 'Neckarstadion, Mercedes-Benz Museum und Cannstatter Wasen'],
   ['Mercedes-Benz Museum', 3222, 2025, 60, 900, 320, 170, 'Doppelhelix von UNStudio, 2006'],
