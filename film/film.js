@@ -32,7 +32,7 @@ const SHOTS = [
   { a: 14.4, b: 16.8, hour: 17.1, k: 1.5, fov: 60, fly: path([[-420, 560, 345], [-600, 760, 322], [-745, 915, 311], [-880, 1075, 322], [-1050, 1280, 380]], .47, .675), cam: t => [v(-880 + t * 8, 1050 - t * 12, 291 + t * 2), v(-690 - t * 30, 830 + t * 40, 300 + t * 5)] },
   { a: 16.8, b: 19.2, hour: 17.1, k: 1, fov: 40, fly: path([[-1250, 1500, 400], [-1000, 1000, 390], [-800, 500, 392], [-600, -100, 410]], .12, .27), cam: rig([-4.6, 3.0, -6.4], [-3.4, 2.7, -4.6], [0, 1.45, -.6], [0, 1.6, -.2]) },
   { a: 19.2, b: 21.6, hour: 17.15, k: 1.5, fov: 56, fly: path([[-960, 470, 300], [-925, 600, 303], [-885, 760, 335], [-850, 930, 400], [-820, 1120, 500]], .29, .60), cam: t => [v(-925, 610 - t * 10, 292 + t * 3), v(-880, 900 + t * 40, 335 + t * 34)] },
-  { a: 21.6, b: 28.8, hour: 17.2, k: 3.4, fov: 48, end: true, fly: t => { const u = t / 2.3; return v(-960 + u * 380, -790 + u * 30, 634 + Math.sin(u * 3.1) * 16 + Math.max(0, u - 1) * 40); }, cam: t => [v(-760, -1120, 560 + t * 1.5), v(-760, 0, 622 + t * 1.2)] },
+  { a: 21.6, b: 28.8, hour: 17.2, k: 3.4, fov: 48, end: true, fly: t => { const u = (t + .4) / 2.3; return v(-960 + u * 380, -790 + u * 30, 634 + Math.sin(u * 3.1) * 16 + Math.max(0, u - 1) * 40); }, cam: t => [v(-760, -1120, 560 + t * 1.5), v(-760, 0, 622 + t * 1.2)] },
 ];
 const shotAt = t => SHOTS.find(s => t < s.b - 1e-6) || SHOTS.at(-1);
 const eul = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -50,6 +50,7 @@ const pts = (n, size) => {
 const N = 5200, LIFE = 2.6, trail = pts(N, 330); scene.add(trail.m);
 const stars = pts(700, 1); stars.m.renderOrder = 1; scene.add(stars.m); for (let i = 0; i < 700; i++) { const a = R(i) * 6.283, e = .07 + Math.pow(R(i + .5), 1.3) * 1.3; stars.p.set([Math.sin(a) * Math.cos(e) * 5e4, Math.sin(e) * 5e4, Math.cos(a) * Math.cos(e) * 5e4], i * 3); }
 function sparks(s, t) {
+  trail.m.material.uniforms.k.value = 330 * HH / 1350 * (s.end ? 4 : 1);
   stars.m.position.copy(cam.position); for (let i = 0; i < 700; i++) stars.a[i] = Math.max(0, U.uNight.value - .35) * (.5 + 3.2 * R(i + .9) ** 4) * (.85 + .15 * Math.sin(i + t * 4)); stars.g.attributes.a.needsUpdate = true;
   const rate = N / LIFE, i0 = Math.ceil((t - LIFE) * rate), k = s.k; let j = 0;
   for (let i = i0; j < N; i++, j++) {
@@ -69,19 +70,19 @@ await document.fonts.load('500 100px "Inter Display"').catch(() => {});
 const LINES = wide ? [['Frohe Weihnachten', 168, .45]] : [['Frohe', 160, .375], ['Weihnachten', 160, .495]];
 cx.shadowBlur = 0; for (const [s, z, y] of LINES) { cx.font = `500 ${z}px "Inter Display"`; cx.letterSpacing = '-2px'; cx.fillText(s, TX / 2, y * TY); }
 const px = cx.getImageData(0, 0, TX, TY).data, cand = []; for (let y = 0; y < TY; y += 2) for (let x = 0; x < TX; x += 2) if (px[(y * TX + x) * 4 + 3] > 128) cand.push([x / TX, y / TY]);
-const M = 7000, text = pts(M, 175); cam.add(text.m); const target = Array.from({ length: M }, (_, i) => cand[Math.floor(R(i + .5) * cand.length)]);
-const tex = new THREE.CanvasTexture(card); tex.colorSpace = THREE.SRGBColorSpace; const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, color: 0xfff3dc }), plate = new THREE.Mesh(new THREE.PlaneGeometry(vw, vh), mat); plate.position.z = -Z; plate.renderOrder = 9; cam.add(plate); text.m.renderOrder = 10; text.m.material.depthTest = false;
+const M = 9000, text = pts(M, 430); cam.add(text.m); const target = Array.from({ length: M }, (_, i) => cand[Math.floor(R(i + .5) * cand.length)]);
+const tex = new THREE.CanvasTexture(card); tex.colorSpace = THREE.SRGBColorSpace; const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, color: 0xfff3dc }), plate = new THREE.Mesh(new THREE.PlaneGeometry(vw, vh), mat); plate.position.z = -Z; const wipe = { value: new Float32Array(32) }; mat.onBeforeCompile = q => { q.uniforms.wipe = wipe; q.fragmentShader = 'uniform float wipe[32];\n' + q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat wx = clamp(vMapUv.x, 0., 1.) * 31.; int wi = int(min(wx, 30.)); diffuseColor.a *= mix(wipe[wi], wipe[wi + 1], wx - float(wi));'); }; plate.renderOrder = 9; cam.add(plate); text.m.renderOrder = 10; text.m.material.depthTest = false;
 function letters(s, t) {
   text.m.visible = plate.visible = !!s.end; if (!s.end) return;
-  const sx = [], pr = new V3(); for (let i = 0; i <= 60; i++) { const te = i / 60 * 2.6; pr.copy(s.fly(te, 1)).project(cam); sx.push([pr.x / 2 + .5, .5 - pr.y / 2, te]); }
+  const sx = [], pr = new V3(); for (let i = 0; i <= 60; i++) { const te = -.7 + i / 60 * 3.3; pr.copy(s.fly(te, 1)).project(cam); sx.push([pr.x / 2 + .5, .5 - pr.y / 2, te]); }
   const when = x => { for (const q of sx) if (q[0] >= x) return q; return sx.at(-1); };
   for (let i = 0; i < M; i++) {
-    const [x, y] = target[i], [, y0, te] = when(x - .06 * R(i)), t0 = te + .1 + R(i + .2) * .35, u = clamp((t - t0) / (.75 + R(i + .8) * .5), 0, 1), e = 1 - Math.pow(1 - u, 3), w = (1 - e);
+    const [x, y] = target[i], [, y0, te] = when(x - .06 * R(i)), t0 = te + .04 + R(i + .2) * .25, u = clamp((t - t0) / (.5 + R(i + .8) * .4), 0, 1), e = 1 - Math.pow(1 - u, 3), w = (1 - e);
     const X = x + Math.sin(i + u * 5) * .035 * w + (1 - e) * (R(i + .4) - .5) * .07, Y = lerp(y0, y, e);
     text.p[i * 3] = (X - .5) * vw; text.p[i * 3 + 1] = (.5 - Y) * vh; text.p[i * 3 + 2] = -Z;
-    const tw = .5 + .5 * Math.sin(i * 7.7 + t * (3 + R(i) * 5)); text.a[i] = t < t0 ? 0 : u < 1 ? .9 : lerp(.55, .10, ss(2.6, 4, t)) * tw;
+    const tw = .5 + .5 * Math.sin(i * 7.7 + t * (3 + R(i) * 5)); text.a[i] = t < t0 ? 0 : u < 1 ? 1.25 : lerp(.8, .07, ss(.2, 1.3, t - t0)) * tw;
   }
-  text.g.attributes.position.needsUpdate = text.g.attributes.a.needsUpdate = true; mat.opacity = ss(1.5, 2.6, t) * .97;
+  text.g.attributes.position.needsUpdate = text.g.attributes.a.needsUpdate = true; for (let i = 0; i < 32; i++) wipe.value[i] = ss(.5, 1.05, t - when(i / 31)[2]) * .97;
 }
 
 // ---------- Ein Bild ----------
