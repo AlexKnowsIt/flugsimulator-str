@@ -4,13 +4,41 @@ Flugsimulator im Browser: mit einem Propellerflugzeug über Stuttgart und die Re
 
 Das Detailgebiet umfasst 20 × 20 km: Kessel, Feuerbach, Zuffenhausen, Bad Cannstatt, Untertürkheim mit Grabkapelle, Fellbach, die Filder mit Flughafen und Schloss Solitude. Dahinter folgt gröberes Umland bis zur Schwäbischen Alb.
 
-## Starten
+**▶ Direkt spielen: https://alexknowsit.github.io/flugsimulator-str/**
+
+[![Flug über die Innenstadt mit Altem und Neuem Schloss](docs/innenstadt.jpg)](https://alexknowsit.github.io/flugsimulator-str/)
+
+| | |
+| --- | --- |
+| ![Der Fernsehturm über dem Wald, am Tag](docs/fernsehturm.jpg) <br> Fernsehturm | ![Grabkapelle und Weinberge im Abendlicht](docs/grabkapelle.jpg) <br> Grabkapelle im Sonnenuntergang |
+| ![Rentierschlitten über der verschneiten Innenstadt bei Nacht](docs/weihnachten.jpg) <br> Weihnachtsflug | ![Startbildschirm mit den drei Flugarten und der Tastenbelegung](docs/start.jpg) <br> Startbildschirm |
+
+## Ausprobieren
+
+Das Spiel läuft über GitHub Pages direkt im Browser, ohne Installation und ohne Anmeldung:
+
+1. https://alexknowsit.github.io/flugsimulator-str/ öffnen, in einem aktuellen Chrome, Edge, Firefox oder Safari.
+2. Warten, bis „Bereit.“ erscheint. Beim ersten Mal werden rund 35 MB geladen, auf dem Handy also am besten im WLAN.
+3. „Am Tag fliegen“, „Im Sonnenuntergang fliegen“ oder „Weihnachtsflug mit Rentierschlitten“ wählen.
+4. Über „Ziele“ (Taste Z) geht es direkt zu einer Sehenswürdigkeit.
+
+Auf dem Handy steuert der runde Knopf links das Flugzeug, + und − regeln das Tempo. Im Querformat ist die Sicht am besten.
+
+<img src="docs/handy-quer.jpg" alt="Handyansicht im Querformat mit Steuerknopf und Tempotasten" height="270"> <img src="docs/handy-hoch.jpg" alt="Handyansicht im Hochformat" height="270">
+
+### Eigene Kopie auf GitHub Pages
+
+1. Dieses Repository forken.
+2. Im Fork unter **Settings → Pages** als Source „Deploy from a branch“ wählen, dazu den Branch `main` und den Ordner `/ (root)`, dann speichern.
+3. Nach einigen Minuten steht die Seite unter `https://<benutzername>.github.io/flugsimulator-str/`. Jeder weitere Push auf `main` aktualisiert sie automatisch.
+
+### Lokal starten
 
 Die Seite braucht einen Webserver (kein Doppelklick auf `index.html`), sonst nichts:
 
     python3 -m http.server 8000
 
-Danach http://localhost:8000 in Chrome, Edge, Firefox oder Safari öffnen. Jeder statische Webspace, etwa GitHub Pages, funktioniert ebenso.
+Danach http://localhost:8000 öffnen. Jeder andere statische Webspace funktioniert ebenso.
 
 ## Steuerung
 
