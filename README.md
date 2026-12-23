@@ -1,1 +1,52 @@
-# flugsimulator-str
+# Rundflug Stuttgart
+
+Flugsimulator im Browser: mit einem Propellerflugzeug über Stuttgart und die Region fliegen, am Tag, im Sonnenuntergang oder als Weihnachtsflug mit Rentierschlitten.
+
+Das Detailgebiet umfasst 20 × 20 km: Kessel, Feuerbach, Zuffenhausen, Bad Cannstatt, Untertürkheim mit Grabkapelle, Fellbach, die Filder mit Flughafen und Schloss Solitude. Dahinter folgt gröberes Umland bis zur Schwäbischen Alb.
+
+## Starten
+
+Die Seite braucht einen Webserver (kein Doppelklick auf `index.html`), sonst nichts:
+
+    python3 -m http.server 8000
+
+Danach http://localhost:8000 in Chrome, Edge, Firefox oder Safari öffnen. Jeder statische Webspace, etwa GitHub Pages, funktioniert ebenso.
+
+## Steuerung
+
+| Taste | Wirkung |
+| --- | --- |
+| ↑ / ↓ | Nase senken / heben (umkehrbar im Menü) |
+| ← / → | Kurve |
+| W / S | Mehr / weniger Tempo |
+| A / D | Seitenruder |
+| Leertaste | Zeitraffer |
+| Maus ziehen, Rad | Umsehen, Abstand |
+| C, L, M | Ansicht, Beschriftung, Ton |
+| T, Z, P | Tag/Abend, Ziele, Pause |
+| X | Weihnachtsmodus |
+
+Gamepad und Touch werden unterstützt. Einen Absturz gibt es nicht. Läuft es ruckelig, hilft „Grafik: Niedrig“ im Menü.
+
+## Aufbau
+
+- `js/world.js`: Gelände, Stadt, Wald, Himmel, Licht. `js/worker.js` erzeugt die Geometrie im Hintergrund.
+- `js/landmarks.js`: von Hand gebaute Wahrzeichen, Zielliste, Weihnachtsmarkt.
+- `js/plane.js`, `js/sleigh.js`: Flugzeug und Schlitten. `js/main.js`: Flug, Kamera, Anzeigen.
+- `data/`: fertige Stadtdaten. `js/vendor/`: three.js 0.187 (MIT).
+
+## Daten neu erzeugen
+
+Nur nötig, wenn sich die Karte ändern soll. Python-Pakete: `pyarrow shapely numpy pillow rasterio pyproj scipy skia-python`.
+
+    mkdir -p arbeit/d && cd arbeit
+    python ../tools/fetch_osm.py && python ../tools/fetch_raster.py
+    python ../tools/city.py ../data && python ../tools/texture.py ../data
+
+Was geschätzt ist: Wo weder Höhe noch Geschosszahl kartiert sind, wird die Gebäudehöhe aus der Nachbarschaft abgeleitet. Fassadenfarben, Fenster und Gartenbäume sind weitgehend erfunden, die Wahrzeichen vereinfacht. Das Höhenmodell hat 30 m Auflösung; Gebäude und Wald sind herausgerechnet.
+
+## Quellen
+
+- Karten- und Gebäudedaten: © OpenStreetMap-Mitwirkende, Overture Maps Foundation (Release 2026-12-16), ODbL
+- Höhen: Copernicus DEM GLO-30, © DLR e.V. 2010–2014 und © Airbus Defence and Space GmbH 2014–2018, bereitgestellt im Rahmen von Copernicus durch die Europäische Union und ESA
+- Bodenfarben: enthält veränderte Copernicus-Sentinel-Daten 2026

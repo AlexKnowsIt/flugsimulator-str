@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Rundflug Stuttgart</title>
+<meta name="claude:search" content="Flugsimulator im Browser: mit einem Propellerflugzeug über Stuttgart und die Region fliegen, am Tag oder bei Sonnenuntergang. 3D-Stadt mit echtem Gelände, Gebäuden, Wald, Neckar und Wahrzeichen wie Fernsehturm und Grabkapelle. Weihnachtsmodus mit Schnee und Rentierschlitten. Flight simulator, Rundflug.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Blick aus dem Flugzeug auf Stuttgart"></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<div id="hud" hidden>
+  <div id="gauges">
+    <div><b id="spd">0</b><span>km/h</span></div>
+    <div><b id="alt">0</b><span>m ü. NN</span></div>
+    <div><b id="agl">0</b><span>m über Grund</span></div>
+    <div><b id="hdg">N</b><span id="deg">0°</span></div>
+    <div id="thrBox"><div id="thr"><i></i></div><span>Tempo</span></div>
+  </div>
+  <p id="place" aria-live="polite"></p>
+  <canvas id="map" width="360" height="360" aria-label="Karte mit Flugzeugposition"></canvas>
+  <div id="bar">
+    <label for="time">Uhrzeit <output id="clock">14:00</output><input id="time" type="range" min="7" max="22" step="0.05" value="14"></label>
+    <button id="bDay">Tag</button><button id="bSun">Abend</button><button id="bX">Weihnachten</button><button id="bSights">Ziele</button><button id="bView">Ansicht</button><button id="bMenu">Menü</button>
+  </div>
+  <div id="touch"><div id="stick"><i></i></div><div id="tthr"><button id="tUp" aria-label="Mehr Gas">+</button><button id="tDn" aria-label="Weniger Gas">−</button></div></div>
+</div>
+
+<dialog id="sights" aria-label="Ziele"><h2>Wohin?</h2><div id="list"></div><button id="bClose">Schließen</button></dialog>
+
+<main id="start">
+  <div>
+    <h1>Rundflug Stuttgart</h1>
+    <p>Vom Kessel über den Neckar bis zur Grabkapelle: 20 × 20 Kilometer nach echten Geländehöhen, Straßen und Gebäuden.</p>
+    <div class="go"><button id="goDay" disabled>Am Tag fliegen</button><button id="goSun" disabled>Im Sonnenuntergang fliegen</button><button id="goX" disabled>Weihnachtsflug mit Rentierschlitten</button></div>
+    <div id="load"><i></i></div><p id="msg" role="status">Stadt wird geladen …</p>
+    <dl>
+      <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Nase senken / heben</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Kurve fliegen</dd>
+      <dt><kbd>W</kbd> <kbd>S</kbd></dt><dd>Mehr / weniger Gas</dd>
+      <dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>Seitenruder</dd>
+      <dt><kbd>Leertaste</kbd></dt><dd>Zeitraffer (halten)</dd>
+      <dt>Maus ziehen</dt><dd>Umsehen, Rad: Abstand</dd>
+      <dt><kbd>C</kbd> <kbd>L</kbd> <kbd>M</kbd></dt><dd>Ansicht, Beschriftung, Ton</dd>
+      <dt><kbd>T</kbd> <kbd>Z</kbd> <kbd>P</kbd></dt><dd>Tag/Abend, Ziele, Pause</dd>
+      <dt><kbd>X</kbd></dt><dd>Weihnachtsmodus an / aus</dd>
+    </dl>
+    <div class="opt"><label>Grafik <select id="qual"><option value="low">Niedrig</option><option value="mid">Mittel</option><option value="high">Hoch</option></select></label>
+    <label><input type="checkbox" id="inv"> Höhenruder umkehren (↑ hebt die Nase)</label></div>
+    <small>Karten- und Gebäudedaten: © OpenStreetMap-Mitwirkende, Overture Maps Foundation (ODbL). Höhen: Copernicus DEM GLO-30 © DLR e.V. 2010–2014 und © Airbus Defence and Space GmbH 2014–2018, bereitgestellt durch die Europäische Union und ESA. Luftbildfarben: enthält veränderte Copernicus-Sentinel-Daten 2026.</small>
+  </div>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

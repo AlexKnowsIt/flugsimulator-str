@@ -1,0 +1,134 @@
+// Handgebaute Wahrzeichen. Lage aus OpenStreetMap (Meter ab Kartenmitte, n = Nord), Masse aus Recherche bzw. Grundriss.
+import * as THREE from './vendor/three.module.js';
+const con = [196, 192, 182], alu = [206, 210, 212], glass = [120, 140, 150], red = [196, 44, 36], white = [240, 240, 236], sand = [206, 182, 138], sandD = [182, 156, 116], slate = [92, 92, 100], green = [104, 142, 124], steel = [150, 156, 160], gold = [214, 170, 70];
+const PLAIN = 64, FLAT = 128, OFFICE = 192;
+
+export function buildLandmarks(world, scene) {
+  let S = world.Solid(); const D = Math.PI / 180;
+  /** Werkzeugkasten an einem Ort; Winkel in Grad gegen den Uhrzeigersinn ab Ost, wie auf der Karte. */
+  const at = (x, n, deg = 0, dy = 0) => {
+    const g = world.groundAt(x, -n) + dy, M = new THREE.Matrix4().makeRotationY(deg * D).setPosition(x, g, -n), nm = new THREE.Matrix3().getNormalMatrix(M);
+    const add = (geo, col, kind = PLAIN, base = g) => {
+      const q = geo.index ? geo.toNonIndexed() : geo, p = q.attributes.position, m = q.attributes.normal, v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M); S.p.push(v.x, v.y, v.z); v.fromBufferAttribute(m, i).applyMatrix3(nm).normalize(); S.n.push(v.x, v.y, v.z); S.c.push(...(typeof col === 'function' ? col(p.getX(i), p.getY(i), p.getZ(i)) : col), Math.abs(v.y) > .7 && kind !== PLAIN ? PLAIN : kind); S.a.push(base, 7); }
+    };
+    const k = {
+      g, add,
+      box: (w, h, d, x0 = 0, y0 = 0, z0 = 0, col = con, kind, r = 0) => add(new THREE.BoxGeometry(w, h, d).rotateY(r * D).translate(x0, y0 + h / 2, z0), col, kind),
+      cyl: (r0, r1, h, y0, col = con, kind, seg = 32, x0 = 0, z0 = 0) => add(new THREE.CylinderGeometry(r1, r0, h, seg).translate(x0, y0 + h / 2, z0), col, kind),
+      dome: (r, h, y0, col, x0 = 0, z0 = 0, seg = 32) => add(new THREE.SphereGeometry(r, seg, 10, 0, 6.2832, 0, Math.PI / 2).scale(1, h / r, 1).translate(x0, y0, z0), col),
+      // rot-weisse Antenne
+      mast: (r0, r1, y0, y1, n) => { for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, y = y0 + (y1 - y0) * a; k.cyl(r0 + (r1 - r0) * a, r0 + (r1 - r0) * b, (y1 - y0) / n, y, i % 2 ? white : red, PLAIN, 10); } },
+      gable: (w, h, d, y0, col, x0 = 0, z0 = 0) => { const s = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(0, h)]); add(new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }).rotateY(Math.PI / 2).translate(x0 - w / 2, y0, z0), col); },
+    };
+    return k;
+  };
+
+  // Fernsehturm (1956): 216,6 m, Schaft 10,8 -> 5,1 m, Korb ab 136 m
+  { const t = at(17, -1587); t.cyl(13, 13, 4, 0, con, OFFICE); let r = 5.4; for (const [y, q] of [[30, 4.2], [70, 3.3], [136, 2.55]]) { const y0 = { 30: 0, 70: 30, 136: 70 }[y]; t.cyl(r, q, y - y0, y0, con); r = q; }
+    t.cyl(2.6, 6.6, 3, 135, alu); t.cyl(6.6, 7.5, 9, 138, glass, OFFICE); for (const y of [138, 141, 144, 147]) t.cyl(7.0 + (y - 138) * .1, 7.1 + (y - 138) * .1, .7, y - .2, alu); t.cyl(7.6, 7.6, 1.2, 147.2, alu); t.cyl(5.6, 5.6, 3, 148.4, con); t.cyl(6.1, 6.1, 1.1, 150.5, alu); t.cyl(4.6, 4.6, 2.6, 151.5, con); t.cyl(3, 2.6, 6, 154, con); t.mast(1.5, .35, 160, 216.6, 9); }
+  // Fernmeldeturm Frauenkopf: 192,4 m
+  { const t = at(1161, -711); t.cyl(4.6, 3, 142, 0, con); t.cyl(9, 21, 5, 28, con); t.cyl(21, 21, 5, 33, glass, OFFICE); for (const y of [45, 53, 61, 69]) t.cyl(12.6, 12.6, .8, y, con); t.mast(1.4, .4, 142, 192.4, 8); }
+  // Funkturm im Neckartal
+  { const t = at(2331, 375); t.cyl(4, 3, 70, 0, con); t.cyl(8, 8, 6, 62, alu, OFFICE); t.mast(1, .3, 70, 93, 5); }
+  // Grabkapelle auf dem Wuerttemberg (Salucci, 1820-24): Rundbau mit Kuppel, drei Saeulenportiken und Apsis
+  { const t = at(5782, 1352, 155); for (let i = 0; i < 4; i++) t.cyl(17.5 - i * 1.1, 17.5 - i * 1.1, .7, -1 + i * .7, [190, 178, 150], PLAIN, 48);
+    t.cyl(10, 10, 12, 1.8, sand, PLAIN, 40); t.cyl(10.6, 10.6, .9, 13.4, sandD, PLAIN, 40); t.cyl(9.2, 9.2, 2.6, 14.2, sand, PLAIN, 40); t.cyl(9.6, 9.6, .5, 16.6, sandD, PLAIN, 40); t.dome(9.1, 6.2, 17, [122, 136, 128], 0, 0, 40); t.cyl(1.4, 1.2, 1.2, 22.8, sand, PLAIN, 12); t.box(.3, 3.4, .3, 0, 24, 0, gold); t.box(1.8, .3, .3, 0, 26, 0, gold);
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, R = (x, z) => [x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a)]; const [bx, bz] = R(10, 0); t.box(k % 2 ? 11 : 6, 9, k % 2 ? 6 : 11, bx, 1.8, bz, sand);
+      const [px, pz] = R(13, 0); t.box(k % 2 ? 11.6 : 6, 1.1, k % 2 ? 6 : 11.6, px, 9.6, pz, sandD); if (k === 2) { t.box(6, 7.8, 11, px, 1.8, pz, sand); }
+      else for (const z of [-4.6, -1.6, 1.6, 4.6]) { const [cx, cz] = R(15, z); t.cyl(.55, .48, 7.9, 1.8, sand, PLAIN, 10, cx, cz); }
+      const s = new THREE.Shape([new THREE.Vector2(-5.8, 0), new THREE.Vector2(5.8, 0), new THREE.Vector2(0, 2.5)]); t.add(new THREE.ExtrudeGeometry(s, { depth: 7, bevelEnabled: false }).rotateY(Math.PI / 2).translate(9, 10.7, 0).rotateY(-a), sandD); } }
+  // Mercedes-Benz Museum: dreieckig gerundete Doppelhelix, 47,5 m
+  { const t = at(3222, 2025, 142), P = 72, rad = (a, y) => 36 * (1 + .10 * Math.cos(3 * a)) * (.93 + .07 * Math.sin(y / 47.5 * 3)); const ring = (y0, y1, col, kind, k = 1) => { const g = new THREE.CylinderGeometry(1, 1, 1, P, 1, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), tilt = 2.2 * Math.sin(1.5 * a + y0 * .13), y = Math.min(47, Math.max(0, (p.getY(i) > 0 ? y1 : y0) + tilt)), r = rad(a, y) * k; p.setXYZ(i, Math.cos(a) * r, y, Math.sin(a) * r); } g.computeVertexNormals(); t.add(g, col, kind); };
+    for (let y = 0; y < 46; y += 7.8) { ring(y, y + 4.9, [186, 192, 196], PLAIN, 1.02); ring(y + 4.9, y + 7.8, [44, 54, 62], OFFICE, .985); }
+    t.cyl(33, 33, .6, 46, [150, 152, 154], PLAIN, 48); t.cyl(7, 7, 2.5, 46, glass, PLAIN, 24); t.box(110, 5, 90, 0, -4.4, 0, [176, 172, 164]); }
+  // MHPArena (Neckarstadion): Membrandach als Speichenrad
+  { const t = at(3086, 2478, 141), P = 96, el = (g, f) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) f(p, i); g.computeVertexNormals(); return g; };
+    const band = (r0, r1, y0, y1, col, wave = 0) => t.add(el(new THREE.CylinderGeometry(1, 1, 1, P, 1, true), (p, i) => { const a = Math.atan2(p.getZ(i), p.getX(i)), top = p.getY(i) > 0, r = top ? r1 : r0, c = Math.cos(a), s = Math.sin(a), e = .62, X = Math.sign(c) * Math.abs(c) ** e, Z = Math.sign(s) * Math.abs(s) ** e; p.setXYZ(i, X * r[0], (top ? y1 : y0) + (wave && !top ? wave * Math.abs(Math.sin(a * 24)) : 0), Z * r[1]); }), col);
+    t.box(116, .5, 78, 0, .2, 0, [74, 132, 52]); for (const [w, d, x, z] of [[105, .5, 0, 34], [105, .5, 0, -34], [.5, 68, 52.5, 0], [.5, 68, -52.5, 0], [.5, 68, 0, 0]]) t.box(w, .1, d, x, .7, z, white);
+    band([60, 41], [96, 74], .5, 15, [186, 36, 40]); band([98, 76], [124, 100], 17, 33, [176, 172, 170]); band([126, 102], [130, 106], 0, 34, [150, 154, 158]); band([124, 100], [130, 106], 33, 34, white);
+    band([64, 46], [130, 107], 33, 38, [236, 238, 240], 1.6); band([63, 45], [64, 46], 30, 33, [200, 206, 210]); }
+  // Gaskessel Gaisburg: 102,5 m, 67 m Durchmesser
+  { const t = at(2177, 2034); t.cyl(33.5, 33.5, 92, 0, [178, 186, 186], PLAIN, 48); for (let y = 11; y < 92; y += 11.5) t.cyl(34.3, 34.3, .7, y, [140, 148, 150], PLAIN, 48); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.2832; t.box(.8, 92, .8, Math.cos(a) * 33.8, 0, Math.sin(a) * 33.8, [148, 156, 158]); } t.dome(33.5, 8, 92, [160, 168, 168], 0, 0, 48); t.cyl(4, 4, 3, 99.4, steel); }
+  // Killesbergturm: Seilnetzturm mit vier Plattformen
+  { const t = at(-1386, 3912); t.cyl(.5, .4, 40.4, 0, steel, PLAIN, 10); [8, 16, 24, 31].forEach((y, i) => t.cyl(5.4 - i * .9, 5.4 - i * .9, .4, y, alu, PLAIN, 24)); for (let i = 0; i < 24; i++) for (const s of [1, -1]) { const a = i / 24 * 6.2832, b = a + s * 1.0, A = new THREE.Vector3(Math.cos(a) * 8, 0, Math.sin(a) * 8), B = new THREE.Vector3(Math.cos(b) * 1.2, 35, Math.sin(b) * 1.2), g = new THREE.CylinderGeometry(.06, .06, A.distanceTo(B), 4).rotateX(Math.PI / 2); g.lookAt(B.clone().sub(A)); t.add(g.translate(...A.clone().add(B).multiplyScalar(.5)), steel); } }
+  // Kunstmuseum: Glaswuerfel um einen Steinkern
+  { const t = at(-916, 918, 149); t.box(29, 26, 29, 0, 0, 0, [128, 146, 156], OFFICE); t.box(25, .5, 25, 0, 26, 0, [186, 190, 192]); for (let i = -14.5; i <= 14.6; i += 4.14) for (const s of [-1, 1]) { t.box(.25, 26, .25, i, 0, s * 14.7, white); t.box(.25, 26, .25, s * 14.7, 0, i, white); } }
+  // Stadtbibliothek: Wuerfel 45 x 45 x 40 m
+  { const t = at(-511, 2236, 177); t.box(44, 40, 44, 0, 0, 0, [214, 216, 214]); for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) for (let k = 0; k < 4; k++) { const u = -19.5 + c * 4.88, g = new THREE.BoxGeometry(3.1, 2.9, .3).translate(u, 2.2 + r * 4.3, 22.1).rotateY(k * Math.PI / 2); t.add(g, [96, 124, 140], OFFICE); } t.box(34, .6, 34, 0, 40, 0, [150, 176, 186]); }
+  // Porsche Museum: schwebender weisser Koerper auf drei Kernen
+  { const t = at(-2764, 7129, 173); t.box(130, 6, 52, 0, 0, 0, [120, 124, 128], OFFICE); for (const x of [-42, 4, 44]) t.box(13, 12, 14, x, 4, 0, [90, 94, 98]); const s = new THREE.Shape([[-72, 14], [-58, 10], [52, 10], [74, 16], [70, 27], [-40, 28], [-74, 22]].map(q => new THREE.Vector2(...q))); t.add(new THREE.ExtrudeGeometry(s, { depth: 60, bevelEnabled: false }).translate(0, 0, -30), [238, 240, 240]); t.box(.6, 8, 48, 72.6, 17.5, 0, glass, OFFICE); }
+  // Kraftwerk Muenster: 180-m-Kamin
+  { const t = at(2173, 5043); t.cyl(7, 4.2, 156, 0, [190, 186, 178]); t.mast(4.2, 3.9, 156, 180, 4); }
+  // SLT 107 Schwabenlandtower, Fellbach
+  { const t = at(6749, 5152, 102); t.box(28, 107, 21, 0, 0, 0, [226, 226, 222], FLAT); for (let y = 6; y < 106; y += 3.1) t.box(30.4, .35, 23.4, Math.sin(y * .13) * .8, y, Math.cos(y * .13) * .8, white); }
+  // Stiftskirche: zwei ungleiche Tuerme
+  { const t = at(-887, 738, 43); t.box(56, 14, 26, 3, 0, 0, sand); t.gable(56, 13, 27, 14, [122, 72, 54], 3); t.box(11, 46, 11, -20, 0, 5, sand); t.cyl(5.6, 5.2, 11, 46, sand, PLAIN, 8, -20, 5); t.cyl(5.6, .2, 5, 57, slate, PLAIN, 8, -20, 5); t.box(8, 34, 8, 25, 0, 11, sand); t.cyl(5.7, .2, 16, 34, slate, PLAIN, 4, 25, 11); }
+  // Hauptbahnhof: Mercedes-Stern auf dem Turm, Platz mit Lichtaugen ueber der Tiefbahnsteighalle
+  { const t = at(-533, 1481, 59, 56); t.cyl(.3, .3, 6, 0, steel, PLAIN, 8); t.add(new THREE.TorusGeometry(3.4, .22, 8, 40).translate(0, 8.5, 0), white); for (let i = 0; i < 3; i++) t.add(new THREE.CylinderGeometry(.1, .4, 3.4, 6).translate(0, 1.7, 0).rotateZ(i * 2.0944).translate(0, 8.5, 0), white); }
+  { const t = at(-521, 1666, 149); t.box(158, 1.6, 88, 0, 0, 0, [204, 198, 186]); const hall = (n, m, x0, z0) => { for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const x = x0 + (i - (n - 1) / 2) * 21, z = z0 + (j - (m - 1) / 2) * 21; t.cyl(6.6, 6, 1.4, 1.5, white, PLAIN, 24, x, z); t.add(new THREE.SphereGeometry(5.8, 20, 8, 0, 6.2832, 0, 1.3).scale(1, .62, 1).rotateZ(.22).translate(x, 2.4, z), [126, 156, 170], OFFICE); } }; hall(7, 4, 0, 0); }
+  // Schlossplatz: Jubilaeumssaeule mit Concordia
+  { const t = at(-747, 947); t.box(7, 4.5, 7, 0, 0, 0, [170, 160, 150], PLAIN, 24); t.cyl(1.3, 1.05, 19, 4.5, [190, 172, 160], PLAIN, 16); t.box(3, 1, 3, 0, 23.5, 0, sandD); t.cyl(.7, .3, 4.8, 24.5, [92, 120, 104], PLAIN, 8); }
+  // Schloss Solitude: Kuppel, Neues Schloss: Mitteltrakt mit Kuppel
+  { const t = at(-7765, 1855, 147); t.cyl(10.5, 10.5, 5, 9, [244, 238, 220], FLAT); t.dome(10.8, 8, 14, green); t.cyl(1, .6, 3, 21.6, gold); }
+  // Neues Schloss: ueberhoehter Mittelbau zum Ehrenhof mit Balustradenfiguren
+  { const t = at(-590, 882, 69), w = [232, 222, 194]; t.box(27, 21, 37, 0, 0, 0, w, FLAT); t.box(28.4, 1, 38.4, 0, 21, 0, white); t.cyl(20, 13, 6, 22, [112, 116, 112], PLAIN, 4); t.dome(6.5, 5, 28, [104, 124, 116]); t.cyl(.8, .3, 3, 32.8, gold, PLAIN, 8);
+    for (let i = -3; i <= 3; i++) for (const s of [-1, 1]) t.cyl(.42, .22, 2.6, 22, white, PLAIN, 6, i * 4.2, s * 18.4); for (let i = 0; i < 6; i++) t.cyl(.7, .6, 14, 4, white, PLAIN, 10, -10 + i * 4, -19.3), t.cyl(.7, .6, 14, 4, white, PLAIN, 10, -10 + i * 4, 19.3);
+    for (const [x, n, q] of [[-600, 961, 157], [-692, 866, 157], [-650, 975, 157], [-705, 852, 157]]) { const f = at(x, n, q); f.box(2, 2.4, 2, 0, 18, 0, white); f.cyl(.5, .2, 2.4, 20.4, white, PLAIN, 6); } }
+  // Altes Schloss: vier Fluegel um den Arkadenhof, runde Ecktuerme mit Kegeldach
+  { const st = [212, 186, 142], ro = [150, 76, 52], P = [[-807, 763], [-768, 741], [-747, 781], [-781, 809]], hh = [17, 15, 21, 15];
+    P.forEach((a, i) => { const b = P[(i + 1) % 4], dx = b[0] - a[0], dn = b[1] - a[1], L = Math.hypot(dx, dn) + 13, t = at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(dn, dx) / D); t.box(L, hh[i], 14, 0, 0, 0, st, FLAT); t.gable(L + .6, 9, 15.4, hh[i], ro); for (const s of [-1, 1]) { t.box(5, 5, 3, s * L * .22, hh[i] + 1, 5.4, st); t.box(5, 5, 3, s * L * .22, hh[i] + 1, -5.4, st); }
+      const side = 7.15; for (let k = 0; k < 9; k++) for (const s of [1, -1]) t.box(2.2, 3, .3, -14 + k * 3.5, 1, s * side, [96, 82, 68]); });
+    for (const [x, n, r, h] of [[-764, 730, 8, 21], [-736, 781, 7.6, 21], [-819, 762, 5.8, 21], [-781, 822, 5, 17]]) { const t = at(x, n); t.cyl(r, r, h, 0, st, PLAIN, 28); t.cyl(r + .5, r + .5, .8, h - .4, [182, 156, 116], PLAIN, 28); t.cyl(r + .7, .1, r * 1.15, h + .4, ro, PLAIN, 28); for (let k = 0; k < 10; k++) for (const y of [5, 10, 15]) { const a = k / 10 * 6.283; t.box(1, 1.7, 1, Math.cos(a) * (r - .35), y, Math.sin(a) * (r - .35), [62, 62, 64], PLAIN, -a / D); } } }
+  // Rathausturm: heller Stein, Uhr und Haube
+  { const t = at(-886, 555, 133); t.box(10, 60, 9, 0, 0, 0, [214, 204, 184]); for (const s of [-1, 1]) t.box(1.4, 38, .3, s * 2.2, 6, 0, [92, 100, 106]), t.box(1.2, 38, 9.4, s * 2.2, 6, 0, [92, 100, 106]); t.box(8, 3, 7, 0, 60, 0, [170, 180, 176], OFFICE); }
+  { const t = at(-886, 555, 133, 61); t.cyl(4, 1.5, 4, 2, green, PLAIN, 4); for (let k = 0; k < 4; k++) t.add(new THREE.CylinderGeometry(2.4, 2.4, .3, 24).rotateX(Math.PI / 2).translate(0, -8, k % 2 ? 5.05 : 4.6).rotateY(k * Math.PI / 2), white); }
+  // Start- und Landebahnbefeuerung, Tower EDDS
+  { const t = at(1180, -8720); t.cyl(4, 3, 34, 0, con); t.cyl(4, 7, 4, 34, con); t.cyl(7, 7.6, 4, 38, glass, OFFICE, 12); t.cyl(8, 8, 1, 42, white, PLAIN, 12); t.mast(.3, .1, 43, 50, 4); }
+
+  const m = S.mesh(world.lmMat); m.frustumCulled = false; scene.add(m);
+  return { at, begin: () => { S = world.Solid(); }, end: () => S.mesh(world.lmMat) };
+}
+
+/** Weihnachtsmarkt auf Marktplatz, Schillerplatz, Karlsplatz und Schlossplatz samt Lichterketten auf der Koenigstrasse. */
+export function buildXmas(world, kit) {
+  const G = new THREE.Group(), pos = [], col = [], lamp = (x, y, z, c, s = 1) => { pos.push(x, y, z, s); col.push(...c); }, warm = [1, .66, .28], R = (() => { let s = 7; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
+  kit.begin(); const D = Math.PI / 180;
+  const stalls = (x, n, deg, nx, nz, dx, dz) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const u = (i - (nx - 1) / 2) * dx, v = (j - (nz - 1) / 2) * dz, X = x + u * Math.cos(deg * D) - v * Math.sin(deg * D), N = n + u * Math.sin(deg * D) + v * Math.cos(deg * D), t = kit.at(X, N, deg); t.box(4, 2.6, 2.8, 0, 0, 0, [128, 84, 50]); t.gable(4.6, 1.5, 3.6, 2.6, [120, 60, 44]); for (let k = 0; k < 6; k++) lamp(X + (R() - .5) * 5, t.g + 2.8 + R() * 1.2, -N + (R() - .5) * 4, warm); } };
+  const tree = (x, n, h) => { const t = kit.at(x, n); for (let i = 0; i < 6; i++) t.cyl(h * .24 * (1 - i / 6.4), h * .04 * (6 - i) / 6, h * .28, h * (.06 + i * .14), [34, 74, 42], 64, 14); for (let i = 0; i < 170; i++) { const f = R(), a = i * 2.4, r = h * .24 * (1 - f) + .3; lamp(x + Math.cos(a) * r, t.g + h * (.1 + f * .88), -n + Math.sin(a) * r, i % 5 ? warm : [1, .25, .2], .8); } lamp(x, t.g + h * 1.04, -n, [1, .9, .55], 5); };
+  stalls(-852, 592, 43, 7, 3, 7, 9); stalls(-838, 800, 43, 5, 3, 7, 9); stalls(-705, 735, 52, 7, 4, 7, 9); stalls(-722, 900, 66, 9, 2, 8, 10); stalls(-880, 660, 60, 2, 6, 14, 7);
+  tree(-790, 970, 27); tree(-862, 580, 22); tree(-833, 790, 17);
+  // Koenigstrasse vom Bahnhof bis zur Rotebuehlstrasse
+  const K = [[-622, 1330], [-800, 990], [-905, 830], [-1130, 520]]; for (let i = 0; i + 1 < K.length; i++) { const [a, b] = [K[i], K[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, nn = (b[0] - a[0]) / L; for (let d = 0; d < L; d += 22) for (let k = -5; k <= 5; k++) { const x = a[0] + (b[0] - a[0]) * d / L + nx * k * 1.6, n = a[1] + (b[1] - a[1]) * d / L + nn * k * 1.6; lamp(x, world.groundAt(x, -n) + 11 - 2.5 * Math.cos(k * .3), -n, warm); } }
+  { const g = world.groundAt(17, 1587); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; lamp(17 + Math.cos(a) * 8, g + 148, 1587 + Math.sin(a) * 8, i % 4 ? warm : [1, .3, .2], 2.2); } }
+  G.add(kit.end());
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Float32Array(pos), 4), 3, 0)); g.setAttribute('s', new THREE.InterleavedBufferAttribute(g.attributes.position.data, 1, 3)); g.setAttribute('c', new THREE.Float32BufferAttribute(col, 3));
+  const lights = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: world.U, vertexShader: 'attribute float s; attribute vec3 c; varying vec3 vC; uniform float uTime, uNight; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.); float z = -m.z, p = 1100. * s / z; vC = c * (.75 + .25 * sin(uTime * 3. + position.x * 5.)) * (.35 + uNight) * clamp(p, .12, 1.); gl_PointSize = clamp(p, 2., 34.); gl_Position = projectionMatrix * m; }', fragmentShader: 'varying vec3 vC; void main(){ float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vC * (exp(-r * r * 5.) + .8 * smoothstep(.35, .1, r)) * step(r, 1.), 1.); }' })); lights.frustumCulled = false; G.add(lights);
+  // Schneefall: Flocken in einem Wuerfel, der mit der Kamera wandert
+  const n = 2600, f = new Float32Array(n * 3).map(() => Math.random()), sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(f, 3));
+  const snow = new THREE.Points(sg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: world.U, vertexShader: 'uniform float uTime; varying float A; void main(){ vec3 B = vec3(90.), p = position * B; p.y -= uTime * (2.2 + position.x); p.x += sin(uTime * .8 + position.z * 40.) * 1.2; p = mod(p - cameraPosition, B) - B * .5 + cameraPosition; vec4 m = viewMatrix * vec4(p, 1.); A = smoothstep(45., 20., -m.z) * smoothstep(1., 5., -m.z); gl_PointSize = clamp(75. / -m.z, 1.5, 7.); gl_Position = projectionMatrix * m; }', fragmentShader: 'varying float A; uniform float uNight; void main(){ float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vec3(mix(.95, .62, uNight)), A * smoothstep(1., .3, r) * .75); }' })); snow.frustumCulled = false; G.add(snow);
+  G.visible = false; return G;
+}
+
+// Ziele: Name, Lage, Hoehe des Schildes ueber Grund, Startentfernung, Blickrichtung (Grad, 0 = Nord), Hoehe ueber Grund, kurzer Text
+export const SIGHTS = [
+  ['Schlossplatz & Innenstadt', -685, 932, 45, 1900, 35, 330, 'Neues Schloss, Königsbau und Kunstmuseum im Talkessel'],
+  ['Altes Schloss & Stiftskirche', -815, 760, 35, 900, 95, 170, 'Renaissancehof, Schillerplatz und die zwei ungleichen Kirchtürme'],
+  ['Rathaus & Marktplatz', -886, 555, 75, 800, 40, 170, 'Rathausturm mit Uhr, dahinter Süden und Karlshöhe'],
+  ['Feuerbach', -2350, 4350, 60, 1900, 175, 330, 'Stadtbezirk im Feuerbachtal zwischen Killesberg und Lemberg'],
+  ['Fernsehturm', 17, -1587, 225, 1300, 350, 190, '1956, 216,6 m – der erste Fernsehturm aus Stahlbeton'],
+  ['Grabkapelle Württemberg', 5782, 1352, 35, 1100, 70, 110, 'Rotenberg über Untertürkheim, 1820–24 für Königin Katharina'],
+  ['Hauptbahnhof', -533, 1481, 75, 1300, 60, 260, 'Bonatzbau mit Turm, dahinter die Lichtaugen des neuen Bahnhofs'],
+  ['MHPArena & Wasen', 3086, 2478, 50, 1500, 130, 260, 'Neckarstadion, Mercedes-Benz Museum und Cannstatter Wasen'],
+  ['Mercedes-Benz Museum', 3222, 2025, 60, 900, 320, 170, 'Doppelhelix von UNStudio, 2006'],
+  ['Birkenkopf', -4298, -528, 25, 1500, 50, 210, 'Monte Scherbelino, 511 m: Trümmerberg mit Blick in den Kessel'],
+  ['Killesbergturm', -1386, 3912, 50, 1100, 200, 160, 'Seilnetzturm im Höhenpark'],
+  ['Gaskessel Gaisburg', 2177, 2034, 110, 1300, 300, 200, '102,5 m hoch, Landmarke im Neckartal'],
+  ['Schloss Solitude', -7779, 1835, 40, 1300, 20, 200, 'Rokoko-Lustschloss über dem Langen Feld'],
+  ['Max-Eyth-See', 1803, 7154, 20, 1500, 190, 260, 'Neckarschleife mit Steillagen-Weinbergen bei Hofen'],
+  ['Schwabenlandtower', 6749, 5152, 115, 1400, 60, 200, 'Fellbach, 107 m – Kappelberg dahinter'],
+  ['Schloss Hohenheim', 1767, -6404, 35, 1300, 10, 220, 'Universität und Gärten auf den Fildern'],
+  ['Flughafen & Messe', 200, -8800, 40, 2300, 200, 330, 'EDDS mit Blick zur Schwäbischen Alb'],
+  ['Porsche Museum', -2764, 7129, 45, 1200, 150, 200, 'Zuffenhausen'],
+  ['Fernmeldeturm Frauenkopf', 1161, -711, 200, 1200, 120, 180, '192 m, der „kleine Bruder“ des Fernsehturms'],
+];
