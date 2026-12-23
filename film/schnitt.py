@@ -23,7 +23,7 @@ def grade(f):
     return (np.clip(x + grain[f % 8], 0, 1) * 255 + .5).astype(np.uint8)
 if '--bild' in sys.argv: i = sys.argv.index('--bild'); cv2.imwrite(sys.argv[i + 2], grade(int(sys.argv[i + 1]))); sys.exit()
 from concurrent.futures import ThreadPoolExecutor
-cv2.setNumThreads(1); n = len(files); p = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(fps), '-i', '-', '-i', ton + '/mix.wav', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-af', 'volume=1.4dB,alimiter=limit=.82:level=false:attack=2:release=60', '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-profile:v', 'high', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '256k', '-t', f'{n / fps}', '-movflags', '+faststart', out], stdin=subprocess.PIPE)
+cv2.setNumThreads(1); n = len(files); p = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(fps), '-i', '-', '-i', ton + '/mix.wav', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1', '-af', 'volume=1.4dB,alimiter=limit=.82:level=false:attack=2:release=60', '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-profile:v', 'high', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '256k', '-t', f'{n / fps}', '-movflags', '+faststart', out], stdin=subprocess.PIPE)
 with ThreadPoolExecutor(4) as ex:
     for i in range(0, n, 16):
         for fr in ex.map(grade, range(i, min(n, i + 16))): p.stdin.write(fr.tobytes())
