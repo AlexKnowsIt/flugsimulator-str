@@ -46,6 +46,17 @@ Nur nötig, wenn sich die Karte ändern soll. Python-Pakete: `pyarrow shapely nu
 
 Was geschätzt ist: Wo weder Höhe noch Geschosszahl kartiert sind, wird die Gebäudehöhe aus der Nachbarschaft abgeleitet. Fassadenfarben, Fenster und Gartenbäume sind weitgehend erfunden, die Wahrzeichen vereinfacht. Das Gelände stammt aus dem Laserscan des Landesamts (DGM1), nur das Umland außerhalb der 20 × 20 km ist gröber (30-m-Modell).
 
+## Weihnachtsfilm
+
+`film/` rendert aus derselben Stadt einen Film (1080 × 1350, 60 Bilder/s, 28,8 s). Voraussetzungen: Node mit Playwright, FFmpeg, fluidsynth mit FluidR3 GM, Schrift Inter Display, Python mit `numpy scipy soundfile mido opencv-python-headless pillow`.
+
+    python3 -m http.server 8123 &
+    node film/render.js arbeit/bilder 1080 1350 60 0 28.8
+    mkdir -p arbeit/ton && python film/ton.py arbeit/ton
+    python film/schnitt.py arbeit/bilder arbeit/ton 60 arbeit/film.mp4
+
+Musik: „Jingle Bells“ (J. L. Pierpont, 1857, gemeinfrei), eigene Bearbeitung mit FluidR3 GM (MIT). Stimme: synthetisch, Piper mit Thorsten-Voice (CC0).
+
 ## Quellen
 
 - Karten- und Gebäudedaten: © OpenStreetMap-Mitwirkende, Overture Maps Foundation (Release 2026-12-16), ODbL
