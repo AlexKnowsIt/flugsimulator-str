@@ -2,7 +2,7 @@
 
 Flugsimulator im Browser: mit einem Propellerflugzeug über Stuttgart und die Region fliegen, am Tag, im Sonnenuntergang oder als Weihnachtsflug mit Rentierschlitten.
 
-Das Detailgebiet umfasst 20 × 20 km: Kessel, Feuerbach, Zuffenhausen, Bad Cannstatt, Untertürkheim mit Grabkapelle, Fellbach, die Filder mit Flughafen und Schloss Solitude. Dahinter folgt gröberes Umland bis zur Schwäbischen Alb.
+Das Detailgebiet umfasst 20 × 28 km: Kessel, Feuerbach, Zuffenhausen, Ludwigsburg mit Residenzschloss, Favorite und Monrepos, Bad Cannstatt, Untertürkheim mit Grabkapelle, Fellbach, die Filder mit Flughafen und Schloss Solitude. Dahinter folgt gröberes Umland bis zur Schwäbischen Alb.
 
 **▶ Direkt spielen: https://alexknowsit.github.io/flugsimulator-str/**
 
@@ -11,14 +11,15 @@ Das Detailgebiet umfasst 20 × 20 km: Kessel, Feuerbach, Zuffenhausen, Bad Canns
 | | |
 | --- | --- |
 | ![Der Fernsehturm über dem Wald, am Tag](docs/fernsehturm.jpg) <br> Fernsehturm | ![Grabkapelle und Weinberge im Abendlicht](docs/grabkapelle.jpg) <br> Grabkapelle im Sonnenuntergang |
-| ![Rentierschlitten über der verschneiten Innenstadt bei Nacht](docs/weihnachten.jpg) <br> Weihnachtsflug | ![Startbildschirm mit den drei Flugarten und der Tastenbelegung](docs/start.jpg) <br> Startbildschirm |
+| ![Residenzschloss Ludwigsburg mit Schlossgarten](docs/ludwigsburg.jpg) <br> Residenzschloss Ludwigsburg | ![Rentierschlitten über der verschneiten Innenstadt bei Nacht](docs/weihnachten.jpg) <br> Weihnachtsflug |
+| ![Startbildschirm mit den drei Flugarten und der Tastenbelegung](docs/start.jpg) <br> Startbildschirm | |
 
 ## Ausprobieren
 
 Das Spiel läuft über GitHub Pages direkt im Browser, ohne Installation und ohne Anmeldung:
 
 1. https://alexknowsit.github.io/flugsimulator-str/ öffnen, in einem aktuellen Chrome, Edge, Firefox oder Safari.
-2. Warten, bis „Bereit.“ erscheint. Beim ersten Mal werden rund 35 MB geladen, auf dem Handy also am besten im WLAN.
+2. Warten, bis „Bereit.“ erscheint. Beim ersten Mal werden rund 43 MB geladen (Grafikstufe „Niedrig“: 34 MB), auf dem Handy also am besten im WLAN.
 3. „Am Tag fliegen“, „Im Sonnenuntergang fliegen“ oder „Weihnachtsflug mit Rentierschlitten“ wählen.
 4. Über „Ziele“ (Taste Z) geht es direkt zu einer Sehenswürdigkeit.
 
@@ -69,10 +70,10 @@ Nur nötig, wenn sich die Karte ändern soll. Python-Pakete: `pyarrow shapely nu
 
     mkdir -p arbeit/d && cd arbeit
     python ../tools/fetch_osm.py && python ../tools/fetch_raster.py
-    python ../tools/fetch_dgm.py        # rund 1,7 GB
+    python ../tools/fetch_dgm.py        # rund 2,1 GB
     python ../tools/city.py ../data && python ../tools/texture.py ../data
 
-Was geschätzt ist: Wo weder Höhe noch Geschosszahl kartiert sind, wird die Gebäudehöhe aus der Nachbarschaft abgeleitet. Fassadenfarben, Fenster und Gartenbäume sind weitgehend erfunden, die Wahrzeichen vereinfacht. Das Gelände stammt aus dem Laserscan des Landesamts (DGM1), nur das Umland außerhalb der 20 × 20 km ist gröber (30-m-Modell).
+Was geschätzt ist: Wo weder Höhe noch Geschosszahl kartiert sind, wird die Gebäudehöhe aus der Nachbarschaft abgeleitet. Fassadenfarben, Fenster und Gartenbäume sind weitgehend erfunden, die Wahrzeichen vereinfacht. Das Gelände stammt aus dem Laserscan des Landesamts (DGM1), nur das Umland außerhalb der 20 × 28 km ist gröber (30-m-Modell).
 
 ## Weihnachtsfilm
 

@@ -1,9 +1,9 @@
 // Baut Gebaeude- und Baumgeometrie je Kachel sowie die Gelaendeschatten, damit das Bild nicht ruckelt.
 import { ShapeUtils, Vector2 } from './vendor/three.core.js';
-let H, C, CS, N, ground, surf, bld, idx, trees, treeOff, canopy, cN;
+let H, HN, C, CS, N, NR, ground, surf, bld, idx, trees, treeOff, canopy, cN;
 
 const bil = (f, x, z) => {
-  const u = Math.min(Math.max((x + H) / 10 - .5, 0), N - 1.001), v = Math.min(Math.max((z + H) / 10 - .5, 0), N - 1.001);
+  const u = Math.min(Math.max((x + H) / 10 - .5, 0), N - 1.001), v = Math.min(Math.max((z + HN) / 10 - .5, 0), NR - 1.001);
   const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * N + i;
   return (f[k] * (1 - a) + f[k + 1] * a) * (1 - b) + (f[k + N] * (1 - a) + f[k + N + 1] * a) * b;
 };
@@ -11,7 +11,7 @@ const rnd = s => () => (s = Math.imul(s ^ s >>> 15, s | 1), s ^= s + Math.imul(s
 
 function buildings(r, c) {
   const [off, n] = idx[r * C + c], dv = new DataView(bld.buffer, bld.byteOffset);
-  const ox = -H + (c + .5) * CS, oz = -H + (r + .5) * CS;
+  const ox = -H + (c + .5) * CS, oz = -HN + (r + .5) * CS;
   let cap = 1 << 16, vn = 0; let pos = new Int16Array(cap * 4), nor = new Int8Array(cap * 4), col = new Uint8Array(cap * 4), aux = new Int16Array(cap * 2);
   const ind = [], cuts = [0], marks = [.12, .3, .6, 1]; let mi = 0, lo = 1e9, hi = -1e9, base, seed, p = off;
   const grow = () => { cap *= 2; const g = (A, a, k) => { const t = new A(cap * k); t.set(a); return t; }; pos = g(Int16Array, pos, 4); nor = g(Int8Array, nor, 4); col = g(Uint8Array, col, 4); aux = g(Int16Array, aux, 2); };
@@ -73,12 +73,12 @@ function buildings(r, c) {
 
 function treeChunk(r, c) {
   const k = r * C + c, n = treeOff.n[k], o = treeOff.o[k], T = treeOff.total, X = new Uint16Array(trees.buffer, 0, T), Z = new Uint16Array(trees.buffer, T * 2, T), S = new Uint8Array(trees.buffer, T * 4, T);
-  const ox = -H + (c + .5) * CS, oz = -H + (r + .5) * CS, out = [];
-  for (let i = o; i < o + n; i++) { const x = X[i] / 65535 * 2 * H - H, z = H - Z[i] / 65535 * 2 * H, s = S[i] / 100 * 3.6; out.push(x - ox, bil(ground, x, z) + s * 1.05, z - oz, s); }
+  const ox = -H + (c + .5) * CS, oz = -HN + (r + .5) * CS, out = [];
+  for (let i = o; i < o + n; i++) { const x = X[i] / 65535 * 2 * H - H, z = H - Z[i] / 65535 * (H + HN), s = S[i] / 100 * 3.6; out.push(x - ox, bil(ground, x, z) + s * 1.05, z - oz, s); }
   const solo = out.length / 4, R = rnd(k * 9973 + 5), step = 9.5, m = CS / step | 0, h = [];
   for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
     const x = ox - CS / 2 + (i + R()) * step, z = oz - CS / 2 + (j + R()) * step, s = 4.6 + R() * 2.6;
-    if (canopy[((z + H) / (2 * H) * cN | 0) * cN + ((x + H) / (2 * H) * cN | 0)] > 150) h.push([x - ox, bil(surf, x, z) + R() * 3 - .8, z - oz, s]);
+    if (canopy[((z + HN) / (2 * H) * cN | 0) * cN + ((x + H) / (2 * H) * cN | 0)] > 150) h.push([x - ox, bil(surf, x, z) + R() * 3 - .8, z - oz, s]);
   }
   for (let i = h.length - 1; i > 0; i--) { const j = R() * (i + 1) | 0; [h[i], h[j]] = [h[j], h[i]]; }
   for (const q of h) out.push(...q);
@@ -87,17 +87,17 @@ function treeChunk(r, c) {
 
 // Hoehe, ab der ein Punkt Sonne sieht: im Abendlicht versinkt der Kessel zuerst im Schatten.
 function shadow(dx, dz, tan) {
-  const M = 512, cs = 2 * H / M, o = new Float32Array(M * M);
-  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-    const x = -H + (i + .5) * cs, z = -H + (j + .5) * cs; let m = -1e4;
-    for (let d = 50; d < 9000; d *= 1.12) { const X = x + dx * d, Z = z + dz * d; if (Math.abs(X) > H || Math.abs(Z) > H) break; m = Math.max(m, bil(surf, X, Z) - d * tan); if (560 - d * tan < m) break; }
+  const M = 512, cs = 2 * H / M, R = (H + HN) / cs, o = new Float32Array(M * R);
+  for (let j = 0; j < R; j++) for (let i = 0; i < M; i++) {
+    const x = -H + (i + .5) * cs, z = -HN + (j + .5) * cs; let m = -1e4;
+    for (let d = 50; d < 9000; d *= 1.12) { const X = x + dx * d, Z = z + dz * d; if (Math.abs(X) > H || Z > H || Z < -HN) break; m = Math.max(m, bil(surf, X, Z) - d * tan); if (560 - d * tan < m) break; }
     o[j * M + i] = Math.max(m, 0);
   }
   return o;
 }
 
 onmessage = ({ data: d }) => {
-  if (d.t === 'init') { ({ H, C, N, ground, surf, bld, idx, trees, canopy, cN } = d); CS = 2 * H / C; const o = []; let s = 0; for (const n of d.cnt) { o.push(s); s += n; } treeOff = { n: d.cnt, o, total: s }; return; }
+  if (d.t === 'init') { ({ H, HN, C, N, NR, ground, surf, bld, idx, trees, canopy, cN } = d); CS = 2 * H / C; const o = []; let s = 0; for (const n of d.cnt) { o.push(s); s += n; } treeOff = { n: d.cnt, o, total: s }; return; }
   if (d.t === 'shadow') { const o = shadow(d.dx, d.dz, d.tan); return postMessage({ t: 'shadow', o }, [o.buffer]); }
   const b = buildings(d.r, d.c), tr = treeChunk(d.r, d.c);
   postMessage({ t: 'chunk', r: d.r, c: d.c, b, tr }, [b.pos.buffer, b.nor.buffer, b.col.buffer, b.aux.buffer, b.ind.buffer, tr.data.buffer]);

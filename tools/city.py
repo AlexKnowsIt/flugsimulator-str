@@ -9,17 +9,19 @@ from collections import defaultdict
 OUT = sys.argv[1]; rng = np.random.default_rng(7)
 gz = lambda n, b: (open(f'{OUT}/{n}', 'wb').write(base64.b64encode(gzip.compress(bytes(b), 9))), print(n, os.path.getsize(f'{OUT}/{n}') // 1024, 'KB', flush=True))
 
-N = 2048
+N, NR = 2048, 2816      # 10-m-Zellen: Spalten, Zeilen
+rows = lambda n: n * NR // N
+inside = lambda x, y, m=0: (np.abs(x) < H - m) & (y > m - H) & (y < HN - m)
 def mask(geoms, n=N):
-    im = Image.new('L', (n, n)); d = ImageDraw.Draw(im); k = n / (2 * H)
+    im = Image.new('L', (n, rows(n))); d = ImageDraw.Draw(im); k = n / (2 * H)
     for g in geoms:
         for p in polys(g):
-            d.polygon([((x + H) * k, (H - y) * k) for x, y in p.exterior.coords], fill=255)
-            for h in p.interiors: d.polygon([((x + H) * k, (H - y) * k) for x, y in h.coords], fill=0)
+            d.polygon([((x + H) * k, (HN - y) * k) for x, y in p.exterior.coords], fill=255)
+            for h in p.interiors: d.polygon([((x + H) * k, (HN - y) * k) for x, y in h.coords], fill=0)
     return np.asarray(im) / 255.
 def lines(items, n=N):
-    im = Image.new('L', (n, n)); d = ImageDraw.Draw(im); k = n / (2 * H)
-    for g, w in items: d.line([((x + H) * k, (H - y) * k) for x, y in g.coords], fill=255, width=max(1, round(w * k)))
+    im = Image.new('L', (n, rows(n))); d = ImageDraw.Draw(im); k = n / (2 * H)
+    for g, w in items: d.line([((x + H) * k, (HN - y) * k) for x, y in g.coords], fill=255, width=max(1, round(w * k)))
     return np.asarray(im) / 255.
 
 land, lg = load('land', ['class', 'subtype']); water, wg = load('water', ['class', 'subtype'])
@@ -28,7 +30,7 @@ B, bg = load('building', ['id', 'names', 'height', 'min_height', 'num_floors', '
 P, pg = load('building_part', ['building_id', 'height', 'min_height', 'num_floors', 'roof_shape', 'roof_height', 'roof_color', 'facade_color', 'is_underground'])
 
 # --- Gelaende: Laserscan-Bodenmodell des LGL (ohne Gebaeude, Wald und Bruecken) ---
-fine = np.load('d/dgm5.npy').astype(float); dtm = fine.reshape(N, 2, N, 2).mean((1, 3))
+fine = np.load('d/dgm5.npy').astype(float); dtm = fine.reshape(NR, 2, N, 2).mean((1, 3))
 forest = mask([g for o, g in zip(land, lg) if o['class'] in ('forest', 'wood')])
 road_cut = lines([(g, 22 if o['class'] in ('motorway', 'trunk') else 14) for o, g in zip(seg, sg)
                   if g.geom_type == 'LineString' and o['class'] in ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'standard_gauge') and not flag_ranges(o['road_flags'], 'is_tunnel') and not flag_ranges(o['rail_flags'], 'is_tunnel')])
@@ -38,13 +40,13 @@ gz('height.txt', np.diff(q(dtm * 10), axis=1, prepend=0).astype('<i2').tobytes()
 # Feinrelief 5 m als Abweichung vom interpolierten 10-m-Gitter: nur fuer die Schattierung
 gz('relief.txt', np.clip(q((fine - nd.zoom(dtm, 2, order=1, grid_mode=True, mode='nearest')) * 10), -127, 127).astype('i1').tobytes())
 gz('far.txt', np.diff(q(np.load('d/dfar.npy') * 10), axis=1, prepend=0).astype('<i2').tobytes())
-def ground(x, y): return nd.map_coordinates(dtm, [(H - np.asarray(y)) / 10 - .5, (np.asarray(x) + H) / 10 - .5], order=1, mode='nearest')
-for n, lo, la in [('Schlossplatz', 9.18, 48.7786), ('Birkenkopf', 9.1316, 48.7647), ('Fernsehturm', 9.1903, 48.755), ('Grabkapelle', 9.269, 48.7822), ('Neckar', 9.2165, 48.801)]:
+def ground(x, y): return nd.map_coordinates(dtm, [(HN - np.asarray(y)) / 10 - .5, (np.asarray(x) + H) / 10 - .5], order=1, mode='nearest')
+for n, lo, la in [('Schlossplatz', 9.18, 48.7786), ('Birkenkopf', 9.1316, 48.7647), ('Fernsehturm', 9.1903, 48.755), ('Grabkapelle', 9.269, 48.7822), ('Neckar', 9.2165, 48.801), ('Schloss Ludwigsburg', 9.1955, 48.9)]:
     x, y = T.transform(lo, la); print(n, ground([x - CX], [y - CY]).round(1))
 
 # --- Gebaeude ---
 LM = [(17, -1587, 25), (1161, -711, 30), (2331, 375, 12), (5782, 1352, 20), (3222, 2025, 25), (3086, 2478, 150), (2177, 2034, 40), (-1386, 3912, 12),
-      (-916, 918, 12), (-511, 2236, 25), (-2764, 7129, 30), (2173, 5043, 6), (6749, 5152, 12), (-887, 738, 30), (-886, 555, 5), (-773, 772, 18)]   # eigene 3D-Modelle in js/landmarks.js
+      (-916, 918, 12), (-511, 2236, 25), (-2764, 7129, 30), (2173, 5043, 6), (6749, 5152, 12), (-887, 738, 30), (-886, 555, 5), (-773, 772, 18), (398, 14454, 8), (340, 14505, 5), (460, 14511, 5)]   # eigene 3D-Modelle in js/landmarks.js
 KEEP = re.compile('Molly|SCHARR|Kunst-Turn|Carl Benz')
 parts = defaultdict(list)
 for o, g in zip(P, pg): parts[o['building_id']].append((o, g))
@@ -87,8 +89,8 @@ def add(g, o, h, mn, shape, rh, cls, a, seed):
         else:
             rc = [(150, 148, 142), (122, 122, 120), (170, 166, 158), (112, 122, 92), (98, 98, 100)][rng.choice(5, p=[.3, .25, .15, .18, .12])]
             if a > 900:
-                q_ = g.representative_point(); i, j = int((H - q_.y) / 10), int((q_.x + H) / 10)
-                if 0 <= i < N and 0 <= j < N: rc = np.clip((rgb[:, i, j] / 255) ** .7 * 255 * 1.12, 0, 245)
+                q_ = g.representative_point(); i, j = int((HN - q_.y) / 10), int((q_.x + H) / 10)
+                if 0 <= i < NR and 0 <= j < N: rc = np.clip((rgb[:, i, j] / 255) ** .7 * 255 * 1.12, 0, 245)
         if t == 5: rc = (108, 140, 124)
     else:      # knallige Kartierfarben daempfen
         m_ = sum(rc) / 3; rc = tuple(m_ + (v - m_) * .55 for v in rc) if max(rc) - min(rc) > 90 else rc
@@ -116,7 +118,7 @@ def add(g, o, h, mn, shape, rh, cls, a, seed):
             items.append((v, h - rh, rh, mn, t, ang, fc, rc, (1 if sm else 0) | (2 if cls in ('industrial', 'warehouse', 'parking', 'greenhouse') else 0) | (4 if cls in ('office', 'commercial', 'retail') or h > 35 else 0) | (8 if cls in ('church', 'castle') else 0), a * h))
 lx = np.array(LM, float)
 for i, (o, g) in enumerate(zip(B, bg)):
-    if o['is_underground'] or not (abs(cen[i, 0]) < H - 20 and abs(cen[i, 1]) < H - 20) or area[i] < 12: continue
+    if o['is_underground'] or not inside(*cen[i], 20) or area[i] < 12: continue
     nm = (o['names'] or {}).get('primary') or ''; cls = o['class']
     if (np.hypot(*(lx[:, :2] - cen[i]).T) < lx[:, 2]).any() and not KEEP.search(nm): continue
     if cls == 'roof' and area[i] > 8000 and math.hypot(cen[i, 0] + 520, cen[i, 1] - 1670) < 90: continue     # Dach Tiefbahnhof: eigenes Modell
@@ -137,14 +139,14 @@ for i, (o, g) in enumerate(zip(B, bg)):
         continue
     add(g, o, h, h - 1 if cls in ('roof', 'carport') else (o['min_height'] or 0), o['roof_shape'], None, cls, area[i], i)
 print('Gebaeudeteile', len(items))
-C = 16; cs = 2 * H / C; ch = defaultdict(list)
+C = 16; cs = 2 * H / C; CR = round((H + HN) / cs); ch = defaultdict(list)
 for it in items:
-    c = it[0].mean(0); ch[(int((H - c[1]) // cs), int((c[0] + H) // cs))].append(it)
+    c = it[0].mean(0); ch[(int((HN - c[1]) // cs), int((c[0] + H) // cs))].append(it)
 idx = []; buf = bytearray()
-for r in range(C):
+for r in range(CR):
     for c in range(C):
         L = sorted(ch.get((r, c), []), key=lambda i: -i[-1]); idx.append([len(buf), len(L)])
-        ox, oy = -H + (c + .5) * cs, H - (r + .5) * cs
+        ox, oy = -H + (c + .5) * cs, HN - (r + .5) * cs
         for v, ev, rh, mn, t, ang, fc, rc, fl, _ in L:
             buf += struct.pack('<BBBBHHH', len(v), t, fl, int(ang / math.pi * 255), int(ev * 10), int(rh * 10), max(0, int(mn * 10))) + bytes(int(x) for x in fc) + bytes(int(x) for x in rc)
             buf += np.round((v - [ox, oy]) * [10, -10]).clip(-32000, 32000).astype('<i2').tobytes()
@@ -163,15 +165,15 @@ nope = mask([g for o, g in zip(lu, lug) if o['class'] in ('farmland', 'meadow', 
 block = np.maximum.reduce([bfine, road_fine, nope, mask([g for g in wg if g.geom_type.endswith('Polygon')], M4)]) > 0
 block |= nd.zoom(forest, 4, order=0) > 0
 orch = mask([g for o, g in zip(lu, lug) if o['class'] in ('orchard', 'allotments', 'park', 'garden', 'cemetery')], M4) > 0
-cand = rng.uniform(-H, H, (2600000, 2)); I = ((H - cand[:, 1]) / 2.5).astype(int).clip(0, M4 - 1); J = ((cand[:, 0] + H) / 2.5).astype(int).clip(0, M4 - 1)
+cand = rng.uniform((-H, -H), (H, HN), (3575000, 2)); I = ((HN - cand[:, 1]) / 2.5).astype(int).clip(0, rows(M4) - 1); J = ((cand[:, 0] + H) / 2.5).astype(int).clip(0, M4 - 1)
 nv = ndvi[(I // 4), (J // 4)]; urban = nd.uniform_filter((mask(bg) > 0).astype(np.float32), 15)[I // 4, J // 4]
 pr = np.clip((nv - .32) * 2.2, 0, 1) * np.where(orch[I, J], .75, np.clip(urban * 5, 0, 1) * .62)
 keep = cand[(~block[I, J]) & (rng.random(len(cand)) < pr)]
 print('kartiert', len(pts), 'ergaenzt', len(keep))
-allp = np.vstack([np.array(pts), keep]); allp = allp[(np.abs(allp) < H - 5).all(1)]; size = np.clip(rng.normal(1, .25, len(allp)), .5, 1.7)
-cid = ((H - allp[:, 1]) // cs).astype(int) * C + ((allp[:, 0] + H) // cs).astype(int); o_ = np.argsort(cid, kind='stable')
-cnt = np.bincount(cid, minlength=C * C).tolist()
-u = np.round((allp[o_] + H) / (2 * H) * 65535).astype('<u2')
+allp = np.vstack([np.array(pts), keep]); allp = allp[inside(*allp.T, 5)]; size = np.clip(rng.normal(1, .25, len(allp)), .5, 1.7)
+cid = ((HN - allp[:, 1]) // cs).astype(int) * C + ((allp[:, 0] + H) // cs).astype(int); o_ = np.argsort(cid, kind='stable')
+cnt = np.bincount(cid, minlength=C * CR).tolist()
+u = np.round((allp[o_] + H) / (2 * H, H + HN) * 65535).astype('<u2')
 gz('trees.txt', u[:, 0].tobytes() + u[:, 1].tobytes() + (size[o_] * 100).astype('u1').tobytes())
 
 # --- Bruecken ---
@@ -185,7 +187,7 @@ for o, g in zip(seg, sg):
         s = substring(g, a, b, normalized=True)
         if s.geom_type != 'LineString' or s.length < 14: continue
         c = np.array(s.simplify(.5).coords)
-        if np.abs(c).max() > H - 30: continue
+        if not inside(*c.T, 30).all(): continue
         # Enden 12 m verlaengert: Auflagerhoehe vom Hang, nicht aus dem Einschnitt
         e = lambda p, q_: p + (p - q_) / max(np.hypot(*(p - q_)), .1) * 12
         z0, z1 = ground(*[[p] for p in e(c[0], c[1])])[0], ground(*[[p] for p in e(c[-1], c[-2])])[0]
@@ -194,21 +196,21 @@ print('Bruecken', len(br))
 
 # --- Laternen, Masten, Ortsnamen, Index ---
 inf, ig = load('infrastructure', ['class', 'subtype', 'height', 'names'])
-py = [[round(g.x), round(g.y)] for o, g in zip(inf, ig) if o['class'] == 'power_tower' and g.geom_type == 'Point' and max(abs(g.x), abs(g.y)) < H]
+py = [[round(g.x), round(g.y)] for o, g in zip(inf, ig) if o['class'] == 'power_tower' and g.geom_type == 'Point' and inside(g.x, g.y)]
 div, dg = load('division', ['subtype', 'class', 'names'])
 seen = set(); pl = []
 for o, g in zip(div, dg):
     n = o['names']['primary']; k = {'locality': 0, 'macrohood': 1, 'neighborhood': 2}.get(o['subtype'])
-    if k is None or n in seen or max(abs(g.x), abs(g.y)) > H: continue
+    if k is None or n in seen or not inside(g.x, g.y): continue
     seen.add(n); pl.append([n, round(g.x), round(g.y), k])
-json.dump(dict(H=H, chunks=C, buildings=idx, trees=cnt, bridges=br, pylons=py, places=pl), open(f'{OUT}/index.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+json.dump(dict(H=H, HN=HN, chunks=C, buildings=idx, trees=cnt, bridges=br, pylons=py, places=pl), open(f'{OUT}/index.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 
-# --- Maske 4096: R = Wasser, G = Laternenschein, B = Baumkronen ---
-wat = Image.fromarray((np.maximum(mask([g for o, g in zip(water, wg) if g.geom_type.endswith('Polygon') and o['class'] not in ('swimming_pool',)], 8192), 0) * 255).astype('u1')).resize((4096, 4096), Image.BOX)
+# --- Maske 4096 x 5632: R = Wasser, G = Laternenschein, B = Baumkronen ---
+wat = Image.fromarray((np.maximum(mask([g for o, g in zip(water, wg) if g.geom_type.endswith('Polygon') and o['class'] not in ('swimming_pool',)], 8192), 0) * 255).astype('u1')).resize((4096, rows(4096)), Image.BOX)
 glow = lines([(g, 9) for o, g in zip(seg, sg) if g.geom_type == 'LineString' and o['class'] in ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'living_street', 'pedestrian', 'unclassified') and not flag_ranges(o['road_flags'], 'is_tunnel')], 4096)
 urb = nd.zoom(np.clip(nd.gaussian_filter((mask(bg) > 0).astype(np.float32), 5) * 6, 0, 1), 2, order=1)
 main = lines([(g, 13) for o, g in zip(seg, sg) if g.geom_type == 'LineString' and o['class'] in ('motorway', 'trunk', 'primary', 'secondary') and not flag_ranges(o['road_flags'], 'is_tunnel')], 4096)
 gl = nd.gaussian_filter(np.maximum(glow * .55, main) * np.maximum(urb, main * .5), 1.1)
-can = np.asarray(Image.fromarray((canopy * 255).astype('u1')).resize((4096, 4096), Image.BILINEAR))
+can = np.asarray(Image.fromarray((canopy * 255).astype('u1')).resize((4096, rows(4096)), Image.BILINEAR))
 Image.fromarray(np.dstack([np.asarray(wat), (np.clip(gl, 0, 1) * 255).astype('u1'), can])).save(f'{OUT}/mask.png', optimize=True)
 np.save('d/dtm.npy', dtm)

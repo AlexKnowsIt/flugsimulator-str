@@ -1,4 +1,4 @@
-"""Bodentexturen: Satellitenbild + scharf gezeichnete Karte, 8x8 Kacheln je 2048 px (1,25 m/px). Aufruf aus dem Datenordner."""
+"""Bodentexturen: Satellitenbild + scharf gezeichnete Karte, 8x11 Kacheln je 2048 px (1,25 m/px). Aufruf aus dem Datenordner."""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
@@ -7,7 +7,7 @@ from PIL import Image
 from scipy import ndimage as nd
 from multiprocessing import Pool
 OUT = sys.argv[1]; ONLY = [tuple(map(int, a.split(','))) for a in sys.argv[2:]]
-K, PX, SZ = 8, 2048, 2 * H / 8
+K, KR, PX, SZ = 8, 11, 2048, 2 * H / 8
 ROAD = {'motorway': (12.5, (112, 112, 114)), 'trunk': (11, (112, 112, 114)), 'primary': (11, (118, 118, 119)), 'secondary': (9.5, (122, 121, 121)), 'tertiary': (8, (126, 125, 124)),
         'residential': (6, (134, 132, 130)), 'unclassified': (5.5, (134, 132, 130)), 'living_street': (5.5, (150, 142, 134)), 'service': (4, (142, 140, 136)), 'unknown': (4, (142, 140, 136)),
         'pedestrian': (6, (182, 172, 158)), 'cycleway': (2.4, (150, 142, 134)), 'footway': (1.8, (172, 162, 146)), 'path': (1.6, (150, 134, 108)), 'track': (3, (160, 145, 116)), 'steps': (2, (170, 162, 150)), 'bridleway': (2, (150, 134, 108))}
@@ -24,10 +24,10 @@ def init():
     D = {k: load(k, c) for k, c in dict(land_use=['class', 'subtype'], land=['class'], water=['class', 'subtype'], segment=['subtype', 'class', 'road_flags', 'rail_flags'], infrastructure=['class', 'subtype'], building=['class']).items()}
     for k in D: D[k] = (*D[k], shapely.STRtree(D[k][1]))
     base = np.load('d/rgb.npy').astype(np.float32); ndvi = np.load('d/ndvi.npy').astype(np.float32); dtm = np.load('d/dtm.npy')
-    c = shapely.get_coordinates(shapely.centroid(D['building'][1])); dens, _, _ = np.histogram2d(H - c[:, 1], c[:, 0] + H, 2048, [[0, 2 * H]] * 2, weights=np.minimum(shapely.area(D['building'][1]), 2500))
+    c = shapely.get_coordinates(shapely.centroid(D['building'][1])); dens, _, _ = np.histogram2d(HN - c[:, 1], c[:, 0] + H, (2816, 2048), [[0, H + HN], [0, 2 * H]], weights=np.minimum(shapely.area(D['building'][1]), 2500))
     dens = np.clip(nd.gaussian_filter(dens, 4) / 100 * 7 - .25, 0, 1).astype(np.float32)
 def tile(rc):
-    r, c = rc; x0, y1 = -H + c * SZ, H - r * SZ; k = PX / SZ; box = shapely.box(x0 - 30, y1 - SZ - 30, x0 + SZ + 30, y1 + 30)
+    r, c = rc; x0, y1 = -H + c * SZ, HN - r * SZ; k = PX / SZ; box = shapely.box(x0 - 30, y1 - SZ - 30, x0 + SZ + 30, y1 + 30)
     get = lambda n: [(D[n][0][i], D[n][1][i]) for i in sorted(D[n][2].query(box, 'intersects'))]
     yy = (np.arange(PX) + .5) / k / 10 + r * SZ / 10 - .5; xx = (np.arange(PX) + .5) / k / 10 + c * SZ / 10 - .5; co = np.meshgrid(yy, xx, indexing='ij')
     up = lambda a, o=1: nd.map_coordinates(a, co, order=o, mode='nearest')
@@ -49,7 +49,7 @@ def tile(rc):
         cl = o['class']; st = AREA.get(cl)
         if st: cv.drawPath(path(g), paint(*st))
         elif cl == 'vineyard':
-            p = path(g); cv.drawPath(p, paint((132, 128, 78), .6)); q = g.representative_point(); i, j = np.clip([(H - q.y) / 10, (q.x + H) / 10], 6, 2041).astype(int)
+            p = path(g); cv.drawPath(p, paint((132, 128, 78), .6)); q = g.representative_point(); i, j = np.clip([(HN - q.y) / 10, (q.x + H) / 10], 6, (2809, 2041)).astype(int)
             w = dtm[max(i - 6, 0):i + 7, max(j - 6, 0):j + 7]; gy, gx = np.gradient(w); ang = math.atan2(gy.mean(), gx.mean())      # Zeilen in Falllinie
             cv.save(); cv.clipPath(p, True); b = g.bounds; R = math.hypot(b[2] - b[0], b[3] - b[1]) / 2 * k + 4; mx, my = ((b[0] + b[2]) / 2 - x0) * k, (y1 - (b[1] + b[3]) / 2) * k
             cv.translate(mx, my); cv.rotate(math.degrees(ang)); pt = paint((62, 88, 36), .85, 1.7)
@@ -114,9 +114,9 @@ def tile(rc):
     im = Image.fromarray(a[..., :3]); im.save(f'{OUT}/g{r}{c}.webp', quality=74, method=5)
     return rc, np.asarray(im.resize((512, 512), Image.BOX))
 if __name__ == '__main__':
-    init(); over = np.zeros((4096, 4096, 3), np.uint8)
+    init(); over = np.zeros((KR * 512, 4096, 3), np.uint8)
     with Pool(4) as p:
-        for (r, c), t in p.imap_unordered(tile, ONLY or [(r, c) for r in range(K) for c in range(K)]): over[r * 512:r * 512 + 512, c * 512:c * 512 + 512] = t
+        for (r, c), t in p.imap_unordered(tile, ONLY or [(r, c) for r in range(KR) for c in range(K)]): over[r * 512:r * 512 + 512, c * 512:c * 512 + 512] = t
     if not ONLY:
-        Image.fromarray(over).save(f'{OUT}/ground.webp', quality=80, method=5); Image.fromarray(over).resize((768, 768), Image.BOX).save(f'{OUT}/map.jpg', quality=82)
+        Image.fromarray(over).save(f'{OUT}/ground.webp', quality=80, method=5); Image.fromarray(over).resize((768, 1056), Image.BOX).save(f'{OUT}/map.jpg', quality=82)
         f = np.moveaxis(np.load('d/rgbfar.npy'), 0, -1).astype(np.float32); f = ((f / 255) ** .72 * 255 * 1.08 * [.93, 1, .95]).clip(0, 255).astype('u1'); Image.fromarray(f).save(f'{OUT}/far.webp', quality=78, method=5)

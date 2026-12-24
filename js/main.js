@@ -1,6 +1,6 @@
 // Flug, Kamera, Anzeigen und Eingaben.
 import * as THREE from './vendor/three.module.js';
-import { createWorld, atmo, H, U } from './world.js';
+import { createWorld, atmo, H, HN, U } from './world.js';
 import { buildLandmarks, buildXmas, SIGHTS } from './landmarks.js';
 import { buildPlane } from './plane.js';
 import { buildSleigh } from './sleigh.js';
@@ -46,7 +46,7 @@ function fly(dt) {
   let g = 0; for (const t of [0, .8, 1.8, 3]) g = Math.max(g, world.surfAt(s.p.x + Math.sin(s.head) * s.speed * t, s.p.z - Math.cos(s.head) * s.speed * t) + 22 - t * 3);
   if (s.p.y < g) { s.p.y += (g - s.p.y) * Math.min(1, dt * 2.5); s.ptch = Math.max(s.ptch, lerp(s.ptch, .04, dt * 3)); }
   s.p.y = Math.min(s.p.y, 3500);
-  const L = H * 1.6, r = Math.max(Math.abs(s.p.x), Math.abs(s.p.z)); if (r > L) { const want = Math.atan2(-s.p.x, s.p.z), d = Math.atan2(Math.sin(want - s.head), Math.cos(want - s.head)); s.head += clamp(d, -1, 1) * dt * .5; s.bank = lerp(s.bank, clamp(d, -.6, .6), dt * 2); }
+  const L = H * 1.6, r = Math.max(Math.abs(s.p.x), s.p.z, H - HN - s.p.z); if (r > L) { const want = Math.atan2(-s.p.x, s.p.z), d = Math.atan2(Math.sin(want - s.head), Math.cos(want - s.head)); s.head += clamp(d, -1, 1) * dt * .5; s.bank = lerp(s.bank, clamp(d, -.6, .6), dt * 2); }
   s.y = s.p.y;
 }
 
@@ -123,7 +123,7 @@ function hud(dt) {
   if ((ht += dt) < .1) return; const e = ht; ht = 0; const deg = s.head / D;
   $('spd').textContent = Math.round(s.speed * 3.6); $('alt').textContent = Math.round(s.p.y); $('agl').textContent = Math.max(0, Math.round(s.p.y - world.groundAt(s.p.x, s.p.z))); $('hdg').textContent = DIR[Math.round(deg / 45) % 8]; $('deg').textContent = Math.round(deg) % 360 + '°'; $('thr').firstElementChild.style.height = s.throttle * 100 + '%';
   if ((noteT -= e) < 0 && !paused) { let b = null, bd = 1e9; for (const [t, x, n, k] of world.index.places) { const d = Math.hypot(x - s.p.x, n + s.p.z) * [1, .9, 1.15][k]; if (d < bd) { bd = d; b = t; } } const t = bd < 2600 ? b : ''; if (t !== last || $('place').textContent !== t) $('place').textContent = last = t; }
-  const R = 180, z = 5200; mc.save(); mc.clearRect(0, 0, 360, 360); mc.beginPath(); mc.arc(R, R, R, 0, 7); mc.clip(); mc.fillStyle = '#5b6b4a'; mc.fillRect(0, 0, 360, 360); mc.translate(R, R); mc.rotate(-s.head); const k = 360 / z; mc.drawImage(mImg, (-H - s.p.x) * k, (-H - s.p.z) * k, 2 * H * k, 2 * H * k);
+  const R = 180, z = 5200; mc.save(); mc.clearRect(0, 0, 360, 360); mc.beginPath(); mc.arc(R, R, R, 0, 7); mc.clip(); mc.fillStyle = '#5b6b4a'; mc.fillRect(0, 0, 360, 360); mc.translate(R, R); mc.rotate(-s.head); const k = 360 / z; mc.drawImage(mImg, (-H - s.p.x) * k, (-HN - s.p.z) * k, 2 * H * k, (H + HN) * k);
   mc.font = '600 20px sans-serif'; mc.textAlign = 'center'; for (const q of SIGHTS) { const x = (q[1] - s.p.x) * k, y = (-q[2] - s.p.z) * k; if (Math.hypot(x, y) < R) { mc.beginPath(); mc.arc(x, y, 7, 0, 7); mc.fillStyle = '#ffd23c'; mc.fill(); mc.lineWidth = 2; mc.strokeStyle = '#12233a'; mc.stroke(); } }
   mc.fillStyle = '#fff'; mc.strokeStyle = '#12233a'; mc.lineWidth = 5; mc.strokeText('N', 0, -R + 24); mc.save(); mc.translate(0, 0); mc.fillText('N', 0, -R + 24); mc.restore(); mc.rotate(s.head); mc.beginPath(); mc.moveTo(0, -20); mc.lineTo(13, 15); mc.lineTo(0, 7); mc.lineTo(-13, 15); mc.closePath(); mc.lineWidth = 4; mc.stroke(); mc.fill(); mc.restore();
 }

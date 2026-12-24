@@ -1,6 +1,8 @@
 // Gelaende, Stadt, Wald, Himmel und Licht. Koordinaten: Meter, x = Ost, z = Sued, y = Hoehe ueber NN.
 import * as THREE from './vendor/three.module.js';
-export const H = 10240, N = 2048, C = 16, CS = 2 * H / C;
+// Detailgebiet: H nach Westen, Osten und Sueden, HN nach Norden; N x NR Hoehenpunkte (10 m), C x CR Stadtkacheln
+export const H = 10240, HN = 17920, N = 2048, C = 16, CS = 2 * H / C, K = (H + HN) / (2 * H), NR = N * K, CR = C * K;
+const UV = `(vW.xz + vec2(${H}., ${HN}.)) / vec2(${2 * H}., ${H + HN}.)`;
 const V3 = THREE.Vector3, rgb = (r, g, b) => new V3(r, g, b);
 
 // ---------- Licht und Atmosphaere (gemeinsam fuer alle Materialien) ----------
@@ -18,7 +20,7 @@ vec3 skyBase(vec3 d){
   return c + uSunCol * (.05 * pow(s, 6.) + .09 * pow(s, 40.));
 }
 float sunLit(vec3 p){
-  vec2 uv = p.xz / ${(2 * H).toFixed(1)} + .5;
+  vec2 uv = ${UV.replace('vW', 'p')};
   if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) return 1.;
   return smoothstep(-3., 9., p.y - texture2D(uShade, uv).r);
 }
@@ -64,7 +66,7 @@ export function sunAt(hour, xmas) {  // 13. August (Sommerzeit) oder 24. Dezembe
   return { alt: alt / r, dir: new V3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)) };
 }
 
-const loadTex = (url, srgb = true, size) => fetch(url).then(r => { if (!r.ok) throw Error(url); return r.blob(); }).then(b => createImageBitmap(b, { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(size && { resizeWidth: size, resizeHeight: size, resizeQuality: 'high' }) })).then(im => {
+const loadTex = (url, srgb = true, size, rows = size) => fetch(url).then(r => { if (!r.ok) throw Error(url); return r.blob(); }).then(b => createImageBitmap(b, { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(size && { resizeWidth: size, resizeHeight: rows, resizeQuality: 'high' }) })).then(im => {
   const t = new THREE.Texture(im); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t;
 });
 async function bin(url) {            // gzip als Base64-Text, damit jeder Webspace die Datei unveraendert ausliefert
@@ -72,9 +74,9 @@ async function bin(url) {            // gzip als Base64-Text, damit jeder Webspa
   const t = atob(await r.text()), raw = new Uint8Array(t.length); for (let i = 0; i < raw.length; i++) raw[i] = t.charCodeAt(i);
   return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
-function heights(b, n) {             // Differenzen in Dezimetern -> Meter
-  const d = new Int16Array(b.buffer, b.byteOffset, n * n), f = new Float32Array(n * n);
-  for (let j = 0, k = 0; j < n; j++) for (let i = 0, a = 0; i < n; i++, k++) f[k] = (a += d[k]) / 10;
+function heights(b, n, m = n) {             // Differenzen in Dezimetern -> Meter
+  const d = new Int16Array(b.buffer, b.byteOffset, n * m), f = new Float32Array(n * m);
+  for (let j = 0, k = 0; j < m; j++) for (let i = 0, a = 0; i < n; i++, k++) f[k] = (a += d[k]) / 10;
   return f;
 }
 
@@ -82,43 +84,43 @@ export async function createWorld(renderer, scene, quality, progress) {
   const Q = quality, idle = () => new Promise(r => setTimeout(r));
   let done = 0; const step = p => Promise.resolve(p).then(x => (progress(++done / 9.5), x)), D = './data/';
   const [hb, fb, bb, tb, index, maskT, groundT, farT, relief] = await Promise.all([bin(D + 'height.txt'), bin(D + 'far.txt'), bin(D + 'buildings.txt'), bin(D + 'trees.txt'), fetch(D + 'index.json').then(r => r.json()),
-    fetch(D + 'mask.png').then(r => r.blob()).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })), loadTex(D + 'ground.webp', true, Q.low ? 2048 : 0), loadTex(D + 'far.webp', true, Q.low ? 2048 : 0), Q.low ? null : bin(D + 'relief.txt')].map(step));
-  const ground = heights(hb, N), far = heights(fb, 1024);
+    fetch(D + 'mask.png').then(r => r.blob()).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })), loadTex(D + 'ground.webp', true, Q.low ? 2048 : 0, 2048 * K), loadTex(D + 'far.webp', true, Q.low ? 2048 : 0), Q.low ? null : bin(D + 'relief.txt')].map(step));
+  const ground = heights(hb, N, NR), far = heights(fb, 1024);
 
   // Maske: Wasser + Laternen auf die GPU, Kronen fuer Wald und Kollision
-  const mn = Q.low ? 2048 : 4096, cv = new OffscreenCanvas(mn, mn), cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(maskT, 0, 0, mn, mn);
-  const rg = new Uint8Array(mn * mn * 2), canopy = new Uint8Array(mn * mn);
-  for (let j = 0; j < mn; j += 256) { const px = cx.getImageData(0, j, mn, 256).data; for (let i = 0, k = j * mn; i < px.length; i += 4, k++) { rg[k * 2] = px[i]; rg[k * 2 + 1] = px[i + 1]; canopy[k] = px[i + 2]; } }
-  const mask = new THREE.DataTexture(rg, mn, mn, THREE.RGFormat); mask.minFilter = THREE.LinearMipmapLinearFilter; mask.magFilter = THREE.LinearFilter; mask.generateMipmaps = true; mask.anisotropy = 4; mask.needsUpdate = true; U.uMask.value = mask;
+  const mn = Q.low ? 2048 : 4096, mr = mn * K, cv = new OffscreenCanvas(mn, mr), cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(maskT, 0, 0, mn, mr);
+  const rg = new Uint8Array(mn * mr * 2), canopy = new Uint8Array(mn * mr);
+  for (let j = 0; j < mr; j += 256) { const px = cx.getImageData(0, j, mn, 256).data; for (let i = 0, k = j * mn; i < px.length; i += 4, k++) { rg[k * 2] = px[i]; rg[k * 2 + 1] = px[i + 1]; canopy[k] = px[i + 2]; } }
+  const mask = new THREE.DataTexture(rg, mn, mr, THREE.RGFormat); mask.minFilter = THREE.LinearMipmapLinearFilter; mask.magFilter = THREE.LinearFilter; mask.generateMipmaps = true; mask.anisotropy = 4; mask.needsUpdate = true; U.uMask.value = mask;
   await idle();
-  const surf = new Float32Array(N * N), q = mn / N;
-  for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) { const c = canopy[(j * q) * mn + i * q] / 255; surf[k] = ground[k] + c * (11 + 4 * Math.sin(i * 12.9898 + j * 78.233)); }
-  const hTex = new THREE.DataTexture(surf, N, N, THREE.RedFormat, THREE.FloatType); hTex.needsUpdate = true;
+  const surf = new Float32Array(N * NR), q = mn / N;
+  for (let j = 0, k = 0; j < NR; j++) for (let i = 0; i < N; i++, k++) { const c = canopy[(j * q) * mn + i * q] / 255; surf[k] = ground[k] + c * (11 + 4 * Math.sin(i * 12.9898 + j * 78.233)); }
+  const hTex = new THREE.DataTexture(surf, N, NR, THREE.RedFormat, THREE.FloatType); hTex.needsUpdate = true;
   // Schattierung: Normalen im 5-m-Raster (10-m-Gitter + Feinrelief), auf niedriger Stufe im 10-m-Raster
-  const M = relief ? 2 * N : N, w = 4 * H / M, fine = relief ? new Float32Array(M * M) : surf, qm = mn / M;
-  if (relief) for (let j = 0, k = 0; j < M; j++) {
-    const v = Math.min(Math.max(j / 2 - .25, 0), N - 1.001), r = v | 0, b = v - r;
+  const M = relief ? 2 * N : N, MR = M * K, w = 4 * H / M, fine = relief ? new Float32Array(M * MR) : surf, qm = mn / M;
+  if (relief) for (let j = 0, k = 0; j < MR; j++) {
+    const v = Math.min(Math.max(j / 2 - .25, 0), NR - 1.001), r = v | 0, b = v - r;
     for (let i = 0; i < M; i++, k++) { const u = Math.min(Math.max(i / 2 - .25, 0), N - 1.001), c = u | 0, a = u - c, o = r * N + c; fine[k] = (surf[o] * (1 - a) + surf[o + 1] * a) * (1 - b) + (surf[o + N] * (1 - a) + surf[o + N + 1] * a) * b + (relief[k] << 24 >> 24) / 10; }
   }
   await idle();
-  const nrm = new Uint8Array(M * M * 4);
-  for (let j = 0, k = 0; j < M; j++) for (let i = 0; i < M; i++, k++) {
-    const x = fine[k + (i < M - 1)] - fine[k - (i > 0)], z = fine[k + (j < M - 1 ? M : 0)] - fine[k - (j > 0 ? M : 0)], l = Math.sqrt(x * x + z * z + w * w);
+  const nrm = new Uint8Array(M * MR * 4);
+  for (let j = 0, k = 0; j < MR; j++) for (let i = 0; i < M; i++, k++) {
+    const x = fine[k + (i < M - 1)] - fine[k - (i > 0)], z = fine[k + (j < MR - 1 ? M : 0)] - fine[k - (j > 0 ? M : 0)], l = Math.sqrt(x * x + z * z + w * w);
     nrm[k * 4] = 127.5 - x / l * 127; nrm[k * 4 + 1] = 127.5 - z / l * 127; nrm[k * 4 + 2] = canopy[(j * qm) * mn + i * qm]; nrm[k * 4 + 3] = 255;
   }
-  const nTex = new THREE.DataTexture(nrm, M, M); nTex.minFilter = THREE.LinearMipmapLinearFilter; nTex.magFilter = THREE.LinearFilter; nTex.generateMipmaps = true; nTex.needsUpdate = true;
+  const nTex = new THREE.DataTexture(nrm, M, MR); nTex.minFilter = THREE.LinearMipmapLinearFilter; nTex.magFilter = THREE.LinearFilter; nTex.generateMipmaps = true; nTex.needsUpdate = true;
   const ns = new Uint8Array(256 * 256 * 4); for (let i = 0; i < ns.length; i++) ns[i] = Math.random() * 255;
   const noise = new THREE.DataTexture(ns, 256, 256); noise.wrapS = noise.wrapT = THREE.RepeatWrapping; noise.minFilter = THREE.LinearMipmapLinearFilter; noise.magFilter = THREE.LinearFilter; noise.generateMipmaps = true; noise.needsUpdate = true; U.uNoise.value = noise;
-  const shade = new THREE.DataTexture(new Uint16Array(512 * 512), 512, 512, THREE.RedFormat, THREE.HalfFloatType); shade.minFilter = shade.magFilter = THREE.LinearFilter; shade.needsUpdate = true; U.uShade.value = shade;
+  const shade = new THREE.DataTexture(new Uint16Array(512 * 512 * K), 512, 512 * K, THREE.RedFormat, THREE.HalfFloatType); shade.minFilter = shade.magFilter = THREE.LinearFilter; shade.needsUpdate = true; U.uShade.value = shade;
   progress(.95); await idle();
 
-  const sample = (f, n, half, x, z) => {
-    const s = 2 * half / n, u = Math.min(Math.max((x + half) / s - .5, 0), n - 1.001), v = Math.min(Math.max((z + half) / s - .5, 0), n - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * n + i;
+  const sample = (f, n, half, x, z, north = half, m = n) => {
+    const s = 2 * half / n, u = Math.min(Math.max((x + half) / s - .5, 0), n - 1.001), v = Math.min(Math.max((z + north) / s - .5, 0), m - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * n + i;
     return (f[k] * (1 - a) + f[k + 1] * a) * (1 - b) + (f[k + n] * (1 - a) + f[k + n + 1] * a) * b;
   };
-  const inside = (x, z) => Math.abs(x) < H && Math.abs(z) < H;
-  const groundAt = (x, z) => inside(x, z) ? sample(ground, N, H, x, z) : sample(far, 1024, 40960, x, z);
-  const surfAt = (x, z) => inside(x, z) ? sample(surf, N, H, x, z) : sample(far, 1024, 40960, x, z);
+  const inside = (x, z) => Math.abs(x) < H && z < H && z > -HN;
+  const groundAt = (x, z) => inside(x, z) ? sample(ground, N, H, x, z, HN, NR) : sample(far, 1024, 40960, x, z);
+  const surfAt = (x, z) => inside(x, z) ? sample(surf, N, H, x, z, HN, NR) : sample(far, 1024, 40960, x, z);
 
   // ---------- Himmel ----------
   const sky = new THREE.Mesh(new THREE.SphereGeometry(60000, 48, 24), new THREE.ShaderMaterial({
@@ -149,7 +151,7 @@ export async function createWorld(renderer, scene, quality, progress) {
 
   // ---------- Gelaende: ein Gitter je Detailstufe, Hoehe aus der Textur ----------
   const HEAD = `uniform sampler2D uH; uniform vec2 uO;
-    float hAt(vec2 w){ vec2 t = clamp((w + ${H}.) / 10. - .5, vec2(0.), vec2(${N}.) - 1.001), f = fract(t); ivec2 i = ivec2(t), m = ivec2(${N - 1});
+    float hAt(vec2 w){ vec2 t = clamp((w + vec2(${H}., ${HN}.)) / 10. - .5, vec2(0.), vec2(${N}., ${NR}.) - 1.001), f = fract(t); ivec2 i = ivec2(t), m = ivec2(${N - 1}, ${NR - 1});
       return mix(mix(texelFetch(uH, i, 0).r, texelFetch(uH, min(i + ivec2(1, 0), m), 0).r, f.x), mix(texelFetch(uH, min(i + ivec2(0, 1), m), 0).r, texelFetch(uH, min(i + 1, m), 0).r, f.x), f.y); }`;
   const T = 2560, grid = seg => {
     const g = new THREE.BufferGeometry(), n = seg + 3, p = new Float32Array(n * n * 3), ix = [];
@@ -159,14 +161,14 @@ export async function createWorld(renderer, scene, quality, progress) {
   };
   const LODS = (Q.low ? [128, 64, 32, 16] : [256, 128, 64, 32]).map(grid), blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); blank.needsUpdate = true;
   const tiles = [];
-  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-    const u = { uH: { value: hTex }, uN: { value: nTex }, uG: { value: groundT }, uHi: { value: blank }, uMix: { value: 0 }, uO: { value: new THREE.Vector2(-H + c * T, -H + r * T) } };
+  for (let r = 0; r < 8 * K; r++) for (let c = 0; c < 8; c++) {
+    const u = { uH: { value: hTex }, uN: { value: nTex }, uG: { value: groundT }, uHi: { value: blank }, uMix: { value: 0 }, uO: { value: new THREE.Vector2(-H + c * T, -HN + r * T) } };
     const m = atmo(new THREE.MeshLambertMaterial(), {
       key: 'terrain', uniforms: u, vHead: HEAD,
       vNormal: 'vec3 objectNormal = vec3(0., 1., 0.);',
       vPos: `vec2 wxz = uO + position.xz * ${T}.; vec3 transformed = vec3(wxz.x, hAt(wxz) + position.y * 40., wxz.y);`,
       fHead: 'uniform sampler2D uN, uG, uHi; uniform float uMix; uniform vec2 uO; float water; vec3 tN;',
-      fColor: `vec2 uv = vW.xz / ${2 * H}. + .5; vec4 nt = texture2D(uN, uv); tN = normalize(vec3(nt.x * 2. - 1., 0., nt.y * 2. - 1.) + vec3(0., 1e-3, 0.)); { vec2 q = nt.xy * 2. - 1.; tN = vec3(q.x, sqrt(max(1. - dot(q, q), .05)), q.y); }
+      fColor: `vec2 uv = ${UV}; vec4 nt = texture2D(uN, uv); tN = normalize(vec3(nt.x * 2. - 1., 0., nt.y * 2. - 1.) + vec3(0., 1e-3, 0.)); { vec2 q = nt.xy * 2. - 1.; tN = vec3(q.x, sqrt(max(1. - dot(q, q), .05)), q.y); }
         vec4 mk = texture2D(uMask, uv); float dist = distance(vW, cameraPosition), can = nt.z;
         water = smoothstep(.35, .65, mk.r) * (1. - can);
         vec3 alb = mix(texture2D(uG, uv).rgb, texture2D(uHi, (vW.xz - uO) / ${T}.).rgb, uMix);
@@ -195,9 +197,9 @@ export async function createWorld(renderer, scene, quality, progress) {
   // Umland bis zur Schwaebischen Alb
   {
     const F = 40960, n = 512, g = new THREE.PlaneGeometry(2 * F, 2 * F, n, n).rotateX(-Math.PI / 2), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), m = Math.max(Math.abs(x), Math.abs(z)); p.setY(i, sample(far, 1024, F, x, z) - (m < H - 200 ? 260 : m < H + 100 ? 12 : 3)); }
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), m = Math.min(H - Math.abs(x), H - z, z + HN); p.setY(i, sample(far, 1024, F, x, z) - (m > 200 ? 260 : m > -100 ? 12 : 3)); }
     g.computeVertexNormals();
-    const mesh = new THREE.Mesh(g, atmo(new THREE.MeshLambertMaterial({ map: farT }), { key: 'far', fColor: `if (max(abs(vW.x), abs(vW.z)) < ${H - 60}.) discard; { float g0 = texture2D(uNoise, vW.xz / 2600.).r; diffuseColor.rgb *= .9 + g0 * .2; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .68, .77) * (.45 + 1.8 * sqrt(max(diffuseColor.g, 0.))), uSnow * .75); }` }));
+    const mesh = new THREE.Mesh(g, atmo(new THREE.MeshLambertMaterial({ map: farT }), { key: 'far', fColor: `if (abs(vW.x) < ${H - 60}. && vW.z < ${H - 60}. && vW.z > -${HN - 60}.) discard; { float g0 = texture2D(uNoise, vW.xz / 2600.).r; diffuseColor.rgb *= .9 + g0 * .2; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .68, .77) * (.45 + 1.8 * sqrt(max(diffuseColor.g, 0.))), uSnow * .75); }` }));
     g.attributes.uv.needsUpdate = true; for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, p.getX(i) / (2 * F) + .5, p.getZ(i) / (2 * F) + .5);
     mesh.frustumCulled = false; scene.add(mesh);
   }
@@ -270,7 +272,7 @@ export async function createWorld(renderer, scene, quality, progress) {
       else W = new Worker(at_('./worker.js'), { type: 'module' });
     } catch { return retry(); }
     W.onerror = retry; W.onmessage = onMsg;
-    W.postMessage({ t: 'init', H, C, N, ground, surf, bld: bb, idx: index.buildings, trees: tb, cnt: index.trees, canopy, cN: mn });
+    W.postMessage({ t: 'init', H, HN, C, N, NR, ground, surf, bld: bb, idx: index.buildings, trees: tb, cnt: index.trees, canopy, cN: mn });
     if (blob) askShade(sunState);
   };
   const chunks = new Map(); let busy = 0, shadeBusy = false, shadeWant = null, shadowPos = new V3(1e9), shadowDirty = true, hiBusy = 0;
@@ -313,8 +315,8 @@ export async function createWorld(renderer, scene, quality, progress) {
       if (hiBusy < 2) { const t = tiles.filter(t => !t.st && t.d < Q.hi).sort((a, b) => a.d - b.d)[0]; if (t) { t.st = 1; hiBusy++; loadTex(`${D}g${t.r}${t.c}.webp`, true, Q.low ? 1024 : 0).then(x => { t.u.uHi.value = x; t.st = 2; }, () => setTimeout(() => t.st = 0, 5000)).finally(() => hiBusy--); } }
       // Stadt
       let best = null, bd = Q.view;
-      for (let r = 0; r < C; r++) for (let c = 0; c < C; c++) {
-        const cx = -H + (c + .5) * CS, cz = -H + (r + .5) * CS, d = Math.hypot(Math.max(Math.abs(p.x - cx) - CS / 2, 0), Math.max(Math.abs(p.z - cz) - CS / 2, 0)), id = r * C + c, k = chunks.get(id);
+      for (let r = 0; r < CR; r++) for (let c = 0; c < C; c++) {
+        const cx = -H + (c + .5) * CS, cz = -HN + (r + .5) * CS, d = Math.hypot(Math.max(Math.abs(p.x - cx) - CS / 2, 0), Math.max(Math.abs(p.z - cz) - CS / 2, 0)), id = r * C + c, k = chunks.get(id);
         if (!k) { if (d < bd) { bd = d; best = [r, c, id]; } continue; }
         if (Q.low && d > Q.view * 1.5 && (k.b || k.t)) { for (const m of [k.b, ...(k.t || [])]) if (m) { scene.remove(m); m.geometry.dispose(); } chunks.delete(id); continue; }      // Speicher auf Handys freigeben
         if (k.b) { k.b.visible = d < Q.view * 1.1; const n = d < 1900 * Q.lod ? 4 : d < 4000 * Q.lod ? 3 : d < 7500 * Q.lod ? 2 : 1; k.b.geometry.setDrawRange(0, k.cuts[n]); }

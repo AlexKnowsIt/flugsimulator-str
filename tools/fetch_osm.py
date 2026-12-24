@@ -3,7 +3,7 @@ import os; os.makedirs('d',exist_ok=True)
 import pyarrow.dataset as ds, pyarrow.compute as pc, pyarrow.fs as fs, pyarrow.parquet as pq, os,time,sys
 from concurrent.futures import ThreadPoolExecutor
 f=fs.S3FileSystem(anonymous=True,region='us-west-2',proxy_options=os.environ.get('HTTPS_PROXY'),tls_ca_file_path=os.environ.get('SSL_CERT_FILE'))
-W,S,E,N=9.035,48.665,9.345,48.875
+W,S,E,N=9.035,48.665,9.345,48.937
 flt=(pc.field('bbox','xmin')<E)&(pc.field('bbox','xmax')>W)&(pc.field('bbox','ymin')<N)&(pc.field('bbox','ymax')>S)
 def go(t):
     th,ty=t; t0=time.time()

@@ -2,7 +2,7 @@
 import numpy as np, pyarrow.parquet as pq, shapely
 from pyproj import Transformer
 T = Transformer.from_crs(4326, 32632, always_xy=True)
-CX, CY, H = 513960, 5401910, 10240     # Mitte und halbe Kantenlaenge der Detailregion
+CX, CY, H, HN = 513960, 5401910, 10240, 17920     # Ursprung; Detailregion reicht H nach Westen, Osten und Sueden, HN nach Norden (bis Ludwigsburg)
 
 def load(t, cols):
     tb = pq.read_table(f'd/{t}.parquet', columns=cols + ['geometry'])

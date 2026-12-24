@@ -20,6 +20,8 @@ export function buildLandmarks(world, scene) {
       // rot-weisse Antenne
       mast: (r0, r1, y0, y1, n) => { for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, y = y0 + (y1 - y0) * a; k.cyl(r0 + (r1 - r0) * a, r0 + (r1 - r0) * b, (y1 - y0) / n, y, i % 2 ? white : red, PLAIN, 10); } },
       gable: (w, h, d, y0, col, x0 = 0, z0 = 0) => { const s = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(0, h)]); add(new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }).rotateY(Math.PI / 2).translate(x0 - w / 2, y0, z0), col); },
+      // Mansarddach: steiler Fuss, flacher First, an allen Seiten geneigt
+      mansard: (w, d, y0, h, col, x0 = 0, z0 = 0) => { const s = Math.min(h * .3, d * .2), fr = (a, b, e, f, y, H) => { const g = new THREE.BoxGeometry(1, H, 1).toNonIndexed(), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getY(i) > 0; p.setXYZ(i, p.getX(i) * (t ? e : a) + x0, t ? y + H : y, p.getZ(i) * (t ? f : b) + z0); } g.computeVertexNormals(); add(g, col); }; fr(w, d, w - 2 * s, d - 2 * s, y0, h * .6); fr(w - 2 * s, d - 2 * s, w - d * .8, .4, y0 + h * .6, h * .4); },
     };
     return k;
   };
@@ -83,6 +85,13 @@ export function buildLandmarks(world, scene) {
   // Rathausturm: heller Stein, Uhr und Haube
   { const t = at(-886, 555, 133); t.box(10, 60, 9, 0, 0, 0, [214, 204, 184]); for (const s of [-1, 1]) t.box(1.4, 38, .3, s * 2.2, 6, 0, [92, 100, 106]), t.box(1.2, 38, 9.4, s * 2.2, 6, 0, [92, 100, 106]); t.box(8, 3, 7, 0, 60, 0, [170, 180, 176], OFFICE); }
   { const t = at(-886, 555, 133, 61); t.cyl(4, 1.5, 4, 2, green, PLAIN, 4); for (let k = 0; k < 4; k++) t.add(new THREE.CylinderGeometry(2.4, 2.4, .3, 24).rotateX(Math.PI / 2).translate(0, -8, k % 2 ? 5.05 : 4.6).rotateY(k * Math.PI / 2), white); }
+  // Residenzschloss Ludwigsburg (1704-33): Neuer Hauptbau im Sueden, Alter Hauptbau im Norden, dazwischen Galerien, Seitenfluegel und zwei Kapellen
+  { const oc = [228, 200, 138], tr = [240, 234, 218], ro = [138, 84, 64], wing = (x, n, deg, L, d, h, r) => { const t = at(x, n, deg); t.box(L, h + 3, d, 0, -3, 0, oc, FLAT); t.box(L + 1, .7, d + 1, 0, h, 0, tr); t.mansard(L + .6, d + .6, h + .7, r, ro); return t; };
+    wing(405, 14376, 2, 116, 24, 17, 8); wing(339, 14375, 2, 19, 30, 18, 9); wing(470.5, 14379, 2, 20, 29, 18, 9); const m = wing(405, 14375, 2, 38, 29, 20, 10); m.cyl(10.5, 10.5, 22, -2, oc, FLAT, 32, 0, 10); m.cyl(11, 11, .7, 20, tr, PLAIN, 32, 0, 10); m.dome(10.6, 5, 20.7, ro, 0, 10); m.box(7, 9, 6, 0, 0, -17, tr);
+    wing(363.5, 14425, 92.4, 74, 9.5, 10, 4); wing(441.5, 14426, 92.4, 74, 9, 10, 4); wing(361.5, 14503, 90.5, 84, 17, 15, 7); wing(437, 14506, 92, 88, 16, 15, 7);
+    const a = wing(397, 14558, 3.5, 58, 24, 20, 9); a.box(11, 5, 8, 0, 28, 0, tr, FLAT); a.cyl(6.6, .3, 4, 33, ro, PLAIN, 4); a.cyl(.25, .1, 4, 36.5, gold, PLAIN, 6);
+    wing(342, 14543, 4, 13, 14, 14, 6); wing(451, 14554.5, 5, 15, 14, 14, 6); wing(357, 14545, 4, 20, 6, 9, 3); wing(436, 14552, 4, 18, 8, 9, 3); wing(334, 14467, 91, 33, 19, 13, 7); wing(349, 14461, 2, 14, 6, 9, 3); wing(451, 14465.5, 0, 16, 7, 9, 3);
+    for (const [x, n, X, N, L] of [[342, 14505, 338, 14504.5, 28], [459, 14511, 462, 14511, 35]]) { wing(X, N, 0, L, 14, 13, 5); const t = at(x, n); t.cyl(12, 12, 17, -3, oc, FLAT); t.cyl(12.5, 12.5, .7, 14, tr); t.dome(12, 7, 14.7, ro); t.cyl(2.2, 2.2, 3, 21, tr, PLAIN, 12); t.dome(2.4, 2.4, 24, slate, 0, 0, 12); } }
   // Start- und Landebahnbefeuerung, Tower EDDS
   { const t = at(1180, -8720); t.cyl(4, 3, 34, 0, con); t.cyl(4, 7, 4, 34, con); t.cyl(7, 7.6, 4, 38, glass, OFFICE, 12); t.cyl(8, 8, 1, 42, white, PLAIN, 12); t.mast(.3, .1, 43, 50, 4); }
 
@@ -129,6 +138,7 @@ export const SIGHTS = [
   ['Schwabenlandtower', 6749, 5152, 115, 1400, 60, 200, 'Fellbach, 107 m – Kappelberg dahinter'],
   ['Schloss Hohenheim', 1767, -6404, 35, 1300, 10, 220, 'Universität und Gärten auf den Fildern'],
   ['Flughafen & Messe', 200, -8800, 40, 2300, 200, 330, 'EDDS mit Blick zur Schwäbischen Alb'],
+  ['Residenzschloss Ludwigsburg', 400, 14460, 50, 650, 200, 150, 'Barockschloss von 1704–33 mit den Gärten des Blühenden Barock'],
   ['Porsche Museum', -2764, 7129, 45, 1200, 150, 200, 'Zuffenhausen'],
   ['Fernmeldeturm Frauenkopf', 1161, -711, 200, 1200, 120, 180, '192 m, der „kleine Bruder“ des Fernsehturms'],
 ];
