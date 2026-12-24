@@ -8,7 +8,7 @@ const v = (x, n, y) => new V3(x, y, -n), clamp = THREE.MathUtils.clamp, lerp = T
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true, reversedDepthBuffer: true });
 renderer.setSize(W, HH); renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, W / HH, .4, 90000); scene.add(cam);
-const world = await createWorld(renderer, scene, { shadow: 0, sr: 1100, view: 13000, hi: 3200, lod: 1.3 }, () => {});
+const world = await createWorld(renderer, scene, { shadow: 0, sr: 1100, view: 13000, hi: 3200, lod: 1.3, cars: 0 }, () => {});
 world.U = U; const kit = buildLandmarks(world, scene), sleigh = buildSleigh(atmo), fest = buildXmas(world, kit); scene.add(sleigh.group, fest); fest.visible = true;
 { // Gesicht fuer die Nahaufnahme
   const dot = (r, c, x, y, z, sx = 1, sy = 1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), atmo(new THREE.MeshPhongMaterial({ color: c, emissive: c, emissiveIntensity: .12, shininess: 60 }), { key: 'plane' })); m.position.set(x, y, z); m.scale.set(sx, sy, .7); sleigh.group.add(m); };

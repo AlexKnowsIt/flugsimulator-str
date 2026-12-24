@@ -17,3 +17,6 @@ def flag_ranges(rules, name):
 def polys(g):
     if g.geom_type == 'Polygon': return [g] if not g.is_empty else []
     return [q for p in getattr(g, 'geoms', []) for q in polys(p)]
+
+# von Hand ergaenzt: gepflasterter Hof des Residenzschlosses Ludwigsburg (in der Karte nur ein Loch im Grundriss)
+HOF = shapely.Polygon([(364, 14386), (440, 14389), (437, 14462), (427, 14548), (370, 14545), (371, 14470), (367, 14459)])

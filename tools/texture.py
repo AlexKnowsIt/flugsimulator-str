@@ -62,6 +62,7 @@ def tile(rc):
                 w = paint((240, 240, 235), .8, 1.1); cv.drawPath(path(g.buffer(-3)), w); m = [(rr[a_] + rr[a_ + 1]) / 2 for a_ in range(4)]
                 m = (m[0], m[2]) if np.hypot(*(m[0] - m[2])) < np.hypot(*(m[1] - m[3])) else (m[1], m[3]); cv.drawPath(path(shapely.LineString(m)), w); cv.drawPath(path(g.centroid.buffer(9.15).exterior), w)
         elif cl == 'track': cv.drawPath(path(g), paint((172, 88, 64), .8))
+    if HOF.intersects(box): cv.drawPath(path(HOF), paint(*AREA['plaza']))
     for o, g in get('land'):
         if o['class'] in ('forest', 'wood') and 'olygon' in g.geom_type: cv.drawPath(path(g), paint((40, 60, 28), .45))
         elif o['class'] in ('scrub', 'shrubbery') and 'olygon' in g.geom_type: cv.drawPath(path(g), paint((74, 92, 44), .5))

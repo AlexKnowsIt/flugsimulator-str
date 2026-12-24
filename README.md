@@ -12,14 +12,14 @@ Das Detailgebiet umfasst 20 × 28 km: Kessel, Feuerbach, Zuffenhausen, Ludwigsbu
 | --- | --- |
 | ![Der Fernsehturm über dem Wald, am Tag](docs/fernsehturm.jpg) <br> Fernsehturm | ![Grabkapelle und Weinberge im Abendlicht](docs/grabkapelle.jpg) <br> Grabkapelle im Sonnenuntergang |
 | ![Residenzschloss Ludwigsburg mit Schlossgarten](docs/ludwigsburg.jpg) <br> Residenzschloss Ludwigsburg | ![Rentierschlitten über der verschneiten Innenstadt bei Nacht](docs/weihnachten.jpg) <br> Weihnachtsflug |
-| ![Startbildschirm mit den drei Flugarten und der Tastenbelegung](docs/start.jpg) <br> Startbildschirm | |
+| ![Wohnviertel in Feuerbach mit Gauben, Schornsteinen und parkenden Autos](docs/feuerbach.jpg) <br> Tiefflug über Feuerbach | ![Startbildschirm mit den drei Flugarten und der Tastenbelegung](docs/start.jpg) <br> Startbildschirm |
 
 ## Ausprobieren
 
 Das Spiel läuft über GitHub Pages direkt im Browser, ohne Installation und ohne Anmeldung:
 
 1. https://alexknowsit.github.io/flugsimulator-str/ öffnen, in einem aktuellen Chrome, Edge, Firefox oder Safari.
-2. Warten, bis „Bereit.“ erscheint. Beim ersten Mal werden rund 43 MB geladen (Grafikstufe „Niedrig“: 34 MB), auf dem Handy also am besten im WLAN.
+2. Warten, bis „Bereit.“ erscheint. Beim ersten Mal werden rund 46 MB geladen (Grafikstufe „Niedrig“: 37 MB), auf dem Handy also am besten im WLAN.
 3. „Am Tag fliegen“, „Im Sonnenuntergang fliegen“ oder „Weihnachtsflug mit Rentierschlitten“ wählen.
 4. Über „Ziele“ (Taste Z) geht es direkt zu einer Sehenswürdigkeit.
 
@@ -60,6 +60,7 @@ Gamepad und Touch werden unterstützt. Einen Absturz gibt es nicht. Läuft es ru
 ## Aufbau
 
 - `js/world.js`: Gelände, Stadt, Wald, Himmel, Licht. `js/worker.js` erzeugt die Geometrie im Hintergrund.
+- `js/near.js`: Nahbereich rund um das Flugzeug mit scharfen Straßen und Wegen, Verkehr, parkenden Autos, Laternen, Hecken und feineren Bäumen. Weiter weg wird davon nichts berechnet, deshalb bleibt die Bildrate stabil.
 - `js/landmarks.js`: von Hand gebaute Wahrzeichen, Zielliste, Weihnachtsmarkt.
 - `js/plane.js`, `js/sleigh.js`: Flugzeug und Schlitten. `js/main.js`: Flug, Kamera, Anzeigen.
 - `data/`: fertige Stadtdaten. `js/vendor/`: three.js 0.187 (MIT).
@@ -71,9 +72,9 @@ Nur nötig, wenn sich die Karte ändern soll. Python-Pakete: `pyarrow shapely nu
     mkdir -p arbeit/d && cd arbeit
     python ../tools/fetch_osm.py && python ../tools/fetch_raster.py
     python ../tools/fetch_dgm.py        # rund 2,1 GB
-    python ../tools/city.py ../data && python ../tools/texture.py ../data
+    python ../tools/city.py ../data && python ../tools/detail.py ../data && python ../tools/texture.py ../data
 
-Was geschätzt ist: Wo weder Höhe noch Geschosszahl kartiert sind, wird die Gebäudehöhe aus der Nachbarschaft abgeleitet. Fassadenfarben, Fenster und Gartenbäume sind weitgehend erfunden, die Wahrzeichen vereinfacht. Das Gelände stammt aus dem Laserscan des Landesamts (DGM1), nur das Umland außerhalb der 20 × 28 km ist gröber (30-m-Modell).
+Was geschätzt ist: Wo weder Höhe noch Geschosszahl kartiert sind, wird die Gebäudehöhe aus der Nachbarschaft abgeleitet. Fassaden, Fenster, Gauben, Solaranlagen, Autos und Gartenbäume sind weitgehend erfunden, die Wahrzeichen vereinfacht. Straßen, Wege, Hecken, Mauern und Laternen stammen aus OpenStreetMap, ihre Breiten sind meist geschätzt. Das Gelände stammt aus dem Laserscan des Landesamts (DGM1), nur das Umland außerhalb der 20 × 28 km ist gröber (30-m-Modell).
 
 ## Weihnachtsfilm
 
