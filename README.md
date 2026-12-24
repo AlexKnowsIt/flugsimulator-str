@@ -81,11 +81,11 @@ Was geschätzt ist: Wo weder Höhe noch Geschosszahl kartiert sind, wird die Geb
 `film/` rendert aus derselben Stadt einen Film (1080 × 1350, 60 Bilder/s, 28,8 s). Voraussetzungen: Node mit Playwright, FFmpeg, fluidsynth mit FluidR3 GM, Schrift Inter Display, Python mit `numpy scipy soundfile mido opencv-python-headless pillow`.
 
     python3 -m http.server 8123 &
-    node film/render.js arbeit/bilder 1080 1350 60 0 28.8
+    node film/render.js arbeit/bilder 1080 1350 60 0 28.8      # mehrere Läufe nebeneinander: an Schnitten trennen (siehe SHOTS)
     mkdir -p arbeit/ton && python film/ton.py arbeit/ton
     python film/schnitt.py arbeit/bilder arbeit/ton 60 arbeit/film.mp4
 
-Musik: „Jingle Bells“ (J. L. Pierpont, 1857, gemeinfrei), eigene Bearbeitung mit FluidR3 GM (MIT). Stimme: synthetisch, Piper mit Thorsten-Voice (CC0).
+Musik: „Jingle Bells“ (J. L. Pierpont, 1857, gemeinfrei), eigene Bearbeitung mit FluidR3 GM (MIT).
 
 ## Quellen
 
@@ -102,4 +102,3 @@ Ausgenommen sind fremde Bestandteile, für sie gelten die Bedingungen ihrer Urhe
 
 - Daten in `data/`: die unter [Quellen](#quellen) genannten Lizenzen. Die aus OpenStreetMap und Overture abgeleiteten Daten stehen unter der [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), die auch kommerzielle Nutzung erlaubt.
 - three.js in `js/vendor/`: MIT, siehe [THREE-LICENSE](js/vendor/THREE-LICENSE)
-- `film/stimme.wav`: erzeugt mit Piper und Thorsten-Voice (CC0)

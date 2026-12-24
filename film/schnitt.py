@@ -7,7 +7,7 @@ def words(rows):                                                    # (Text, Gro
     im = Image.new('L', (W, H)); d = ImageDraw.Draw(im)
     for s, z, y in rows: d.text((W / 2, y * H), s, 255, F(z, 'Medium' if z > 30 else 'Regular'), anchor='mm')
     return np.asarray(im, np.float32) / 255
-TITLE = words([('Stuttgart, kurz vor Weihnachten', 58, .115)])
+TITLE = words([('Region Stuttgart, kurz vor Weihnachten', 54, .115)])
 CRED = words([('Karte: © OpenStreetMap-Mitwirkende, Overture Maps Foundation', 23, .927), ('Gelände: Datenquelle LGL, www.lgl-bw.de, dl-de/by-2-0', 23, .947), ('Enthält veränderte Copernicus-Daten (Sentinel-2, DEM)', 23, .967)])
 foot = np.clip((np.linspace(0, 1, H, dtype=np.float32) - .84) / .09, 0, 1)[:, None, None]
 ramp = lambda t, a, b, c, d: float(np.interp(t, [a, b, c, d], [0, 1, 1, 0]))

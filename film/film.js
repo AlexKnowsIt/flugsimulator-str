@@ -1,4 +1,4 @@
-// Weihnachtsfilm: jede Bildnummer ergibt immer dasselbe Bild (kein Zustand zwischen Bildern), gerendert von render.js.
+// Weihnachtsfilm: gerendert von render.js. Nur der Autoverkehr laeuft von Bild zu Bild weiter, deshalb gehoert jede Einstellung ganz in einen Lauf.
 import * as THREE from '../js/vendor/three.module.js';
 import { createWorld, atmo, U } from '../js/world.js';
 import { buildLandmarks, buildXmas } from '../js/landmarks.js';
@@ -8,7 +8,7 @@ const v = (x, n, y) => new V3(x, y, -n), clamp = THREE.MathUtils.clamp, lerp = T
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true, reversedDepthBuffer: true });
 renderer.setSize(W, HH); renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, W / HH, .4, 90000); scene.add(cam);
-const world = await createWorld(renderer, scene, { shadow: 0, sr: 1100, view: 13000, hi: 3200, lod: 1.3, cars: 0 }, () => {});
+const world = await createWorld(renderer, scene, { shadow: 0, sr: 1100, view: 14000, hi: 3600, lod: 1.6, fine: 1000, near: { size: [440, 1700], px: [4096, 4096], Rn: 950, R1: 170, R2: 600, cars: 2600, max: 9000 } }, () => {});
 world.U = U; const kit = buildLandmarks(world, scene), sleigh = buildSleigh(atmo), fest = buildXmas(world, kit); scene.add(sleigh.group, fest); fest.visible = true;
 { // Gesicht fuer die Nahaufnahme
   const dot = (r, c, x, y, z, sx = 1, sy = 1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), atmo(new THREE.MeshPhongMaterial({ color: c, emissive: c, emissiveIntensity: .12, shininess: 60 }), { key: 'plane' })); m.position.set(x, y, z); m.scale.set(sx, sy, .7); sleigh.group.add(m); };
@@ -24,13 +24,14 @@ const ring = (a0, w, r, y0, vy) => t => { const a = a0 + w * t; return new V3(T0
 // Kamera relativ zum Schlitten: seitlich, hoch, vorn (Meter, wird mit der Groesse des Schlittens skaliert)
 const rig = (a, b, la = [0, 1, -7], lb = la) => (t, L, p, q, k) => { const e = ss(0, L, t); const o = new V3(...a).lerp(new V3(...b), e), l = new V3(...la).lerp(new V3(...lb), e); return [o.multiplyScalar(k).applyQuaternion(q).add(p), l.multiplyScalar(k).applyQuaternion(q).add(p)]; };
 const SHOTS = [
-  { a: 0, b: 2.4, hour: 16.15, k: 1.5, fov: 58, fly: path([[5290, 420, 446], [5440, 700, 441], [5610, 990, 440], [5760, 1240, 462], [5930, 1600, 520]], .292, .43),
-    cam: t => [v(5440 + t * 6, 742 + t * 8, 429 + t * 3), v(5700 + t * 12, 1190, 440 + t * 5)] },
-  { a: 2.4, b: 4.8, hour: 16.3, k: 1, fov: 46, fly: path([[5300, 300, 480], [4600, 700, 490], [3900, 1050, 480], [3100, 1300, 470]], .1, .2), cam: rig([-6.5, 1.6, -23], [-10, 3.4, -15], [0, .9, -13], [0, 1, -8]) },
+  { a: 0, b: 2.4, hour: 16.15, k: 2, fov: 56, fly: path([[180, 14090, 395], [300, 14260, 352], [404, 14376, 345], [470, 14480, 352], [560, 14640, 390]], .33, .64),
+    cam: t => [v(352 + t * 7, 14246 + t * 9, 314 + t * 7), v(404, 14376, 322 + t * 3)] },
+  { a: 2.4, b: 4.8, hour: 16.3, k: 2, fov: 62, fly: path([[420, 14760, 420], [404, 14600, 362], [398, 14490, 338], [398, 14380, 350], [400, 14200, 400]], .2, .62),
+    cam: t => [v(424 - t * 5, 14398 + t * 5, 307 + t * 3), v(396, 14520, 322 + t * 1.5)] },
   { a: 4.8, b: 9.6, hour: 16.62, k: 2.2, fov: 55, fly: ring(1.2, .84, 76, pod - 40, 13), cam: t => { const a = (205 + t * 9) * D; return [new V3(T0.x + Math.sin(a) * 262, pod - 14 + t * 9, T0.z - Math.cos(a) * 262), new V3(T0.x, pod - 6 + t * 2, T0.z)]; } },
-  { a: 9.6, b: 14.4, hour: [16.62, 17.05], k: 1, fov: 54, fly: path([[500, -1500, 640], [120, -700, 590], [-250, -50, 480], [-560, 500, 392], [-800, 1100, 350]], .2, .72), cam: rig([2.5, 7.5, 17], [-3, 5.6, 14], [0, 1, -14]) },
+  { a: 9.6, b: 14.4, hour: [16.62, 17.05], k: 1, fov: 58, fly: path([[-20, -260, 372], [-130, 80, 330], [-270, 380, 304], [-440, 600, 298], [-600, 760, 300], [-780, 960, 318]], .12, .74), cam: rig([2.5, 8, 18], [-3, 6.4, 15], [0, 0, -14]) },
   { a: 14.4, b: 16.8, hour: 17.1, k: 1.5, fov: 60, fly: path([[-420, 560, 345], [-600, 760, 322], [-745, 915, 311], [-880, 1075, 322], [-1050, 1280, 380]], .47, .675), cam: t => [v(-880 + t * 8, 1050 - t * 12, 291 + t * 2), v(-690 - t * 30, 830 + t * 40, 300 + t * 5)] },
-  { a: 16.8, b: 19.2, hour: 17.1, k: 1, fov: 40, fly: path([[-1250, 1500, 400], [-1000, 1000, 390], [-800, 500, 392], [-600, -100, 410]], .12, .27), cam: rig([-4.6, 3.0, -6.4], [-3.4, 2.7, -4.6], [0, 1.45, -.6], [0, 1.6, -.2]) },
+  { a: 16.8, b: 19.2, hour: 17.1, k: 1, fov: 40, fly: path([[-560, 1420, 322], [-720, 1140, 312], [-860, 900, 312], [-980, 720, 322]], .12, .40), cam: rig([-4.6, 3.0, -6.4], [-3.4, 2.7, -4.6], [0, 1.45, -.6], [0, 1.6, -.2]) },
   { a: 19.2, b: 21.6, hour: 17.15, k: 1.5, fov: 56, fly: path([[-960, 470, 300], [-925, 600, 303], [-885, 760, 335], [-850, 930, 400], [-820, 1120, 500]], .29, .60), cam: t => [v(-925, 610 - t * 10, 292 + t * 3), v(-880, 900 + t * 40, 335 + t * 34)] },
   { a: 21.6, b: 28.8, hour: 17.2, k: 3.4, fov: 48, end: true, fly: t => { const u = (t + .4) / 2.3; return v(-960 + u * 380, -790 + u * 30, 634 + Math.sin(u * 3.1) * 16 + Math.max(0, u - 1) * 40); }, cam: t => [v(-760, -1120, 560 + t * 1.5), v(-760, 0, 622 + t * 1.2)] },
 ];
@@ -94,6 +95,6 @@ function setup(T) {
 }
 window.film = {
   SHOTS, W, HH, cam, sleigh, world, length: 28.8,
-  async warm(T) { let same = 0, n = -1; setup(T); for (let i = 0; i < 700 && same < 25; i++) { world.update(cam, .2); await new Promise(r => setTimeout(r, 12)); same = world.ready === n ? same + 1 : 0; n = world.ready; } renderer.render(scene, cam); return n; },
-  draw(T) { const { s, t } = setup(T); sleigh.update({ throttle: .75, speed: 0 }, T - lastT); lastT = T; sparks(s, t); world.update(cam, 1 / 30); U.uTime.value = 100 + T; cam.updateMatrixWorld(); letters(s, t); renderer.render(scene, cam); },
+  async warm(T) { let same = 0, n = -1; setup(T); for (let i = 0; i < 700 && same < 25; i++) { world.update(cam, .2); await new Promise(r => setTimeout(r, 12)); same = world.ready === n && world.settled ? same + 1 : 0; n = world.ready; } renderer.render(scene, cam); return n; },
+  draw(T) { const { s, t } = setup(T), dt = clamp(T - lastT, 0, .1); sleigh.update({ throttle: .75, speed: 0 }, T - lastT); lastT = T; sparks(s, t); world.update(cam, dt); U.uTime.value = 100 + T; cam.updateMatrixWorld(); letters(s, t); renderer.render(scene, cam); },
 };

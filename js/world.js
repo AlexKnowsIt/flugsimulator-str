@@ -188,7 +188,11 @@ export async function createWorld(renderer, scene, quality, progress) {
         { // Bodenplan: nur im Kartenausschnitt lesen, die grobe Karte nur ausserhalb der feinen
           vec2 a = (vW.xz - uV0.xy) * uV0.z, dx = dFdx(vW.xz), dy = dFdy(vW.xz); vec2 e = abs(a); float ka = uV0.w * smoothstep(.5, .46, max(e.x, e.y)); vec4 pl = vec4(0.);
 #ifdef FINE
-          if (ka < 1.) { vec2 b = (vW.xz - uV1.xy) * uV1.z; e = abs(b); float kb = uV1.w * smoothstep(.5, .4, max(e.x, e.y)); if (kb > 0.) pl = textureGrad(uP1, b + .5, dx * uV1.z, dy * uV1.z) * kb; }
+          float kbn = 0.; if (ka < 1.) { vec2 b = (vW.xz - uV1.xy) * uV1.z; e = abs(b); float kb = uV1.w * smoothstep(.5, .4, max(e.x, e.y)); kbn = kb; if (kb > 0.) pl = textureGrad(uP1, b + .5, dx * uV1.z, dy * uV1.z) * kb; }
+#endif
+          plan0 = ka;
+#ifdef FINE
+          if (kbn > plan0) plan0 = kbn;
 #endif
           if (ka > 0.) pl = mix(pl, textureGrad(uP0, a + .5, dx * uV0.z, dy * uV0.z), ka);
           if (pl.a > .004) { vec3 q = pl.rgb / pl.a; alb = mix(alb, q * q * (.78 + .22 * q), pl.a); } }
@@ -204,10 +208,10 @@ export async function createWorld(renderer, scene, quality, progress) {
           vec3 wc = mix(vec3(.022, .045, .036) * (hemiW + uSunCol * .15 * sunLit(vW)), skyBase(R), F) + uSunCol * pow(max(dot(R, uSun), 0.), 220.) * 1.6 * sunLit(vW);
           outgoingLight = mix(outgoingLight, wc, water);
         }
-        outgoingLight += (alb0 * .9 + .05) * vec3(1., .62, .28) * pow(mk0, 1.3) * uNight * 1.5 * (1. - can0);`,
+        outgoingLight += (alb0 * .9 + .05) * vec3(1., .62, .28) * pow(mk0, 1.3) * uNight * (1.5 - .8 * plan0) * (1. - can0);`,
     });
     // kleine Hilfswerte, die spaeter im Shader gebraucht werden
-    const old = m.onBeforeCompile; m.onBeforeCompile = s => { old(s); s.fragmentShader = s.fragmentShader.replace('float water;', 'float water, mk0, can0, dist; vec3 alb0, hemiW;').replace('float dist = distance', 'dist = distance').replace(', can = nt.z;', '; float can = nt.z; can0 = can; mk0 = mk.g; hemiW = uZen * .6 + uAway * .5;').replace('diffuseColor.rgb = alb;', 'diffuseColor.rgb = alb; alb0 = alb;'); };
+    const old = m.onBeforeCompile; m.onBeforeCompile = s => { old(s); s.fragmentShader = s.fragmentShader.replace('float water;', 'float water, mk0, can0, dist, plan0; vec3 alb0, hemiW;').replace('float dist = distance', 'dist = distance').replace(', can = nt.z;', '; float can = nt.z; can0 = can; mk0 = mk.g; hemiW = uZen * .6 + uAway * .5;').replace('diffuseColor.rgb = alb;', 'diffuseColor.rgb = alb; alb0 = alb;'); };
     const mesh = new THREE.Mesh(LODS[3], m); mesh.frustumCulled = false; mesh.receiveShadow = true; scene.add(mesh);
     const box = new THREE.Box3(new V3(u.uO.value.x, 180, u.uO.value.y), new V3(u.uO.value.x + T, 580, u.uO.value.y + T));
     tiles.push({ mesh, u, box, r, c, st: 0 });
@@ -336,7 +340,7 @@ export async function createWorld(renderer, scene, quality, progress) {
     const g = new THREE.BufferGeometry(), at = (A, n, nn) => new THREE.BufferAttribute(A, n, nn); g.setAttribute('position', at(b.pos, 4)); g.setAttribute('normal', at(b.nor, 4, true)); g.setAttribute('color', at(b.col, 4, true)); g.setAttribute('aB', at(b.aux, 2)); g.setIndex(at(b.ind, 1));
     g.boundingSphere = new THREE.Sphere(new V3(0, (b.lo + b.hi) * 5, 0), 9600); const m = new THREE.Mesh(g, bMat); m.scale.setScalar(.1); m.castShadow = m.receiveShadow = true; return m;
   };
-  const FINE = Q.low ? 0 : Q.shadow > 2048 ? 520 : 330; let fineBusy = false, vecAsked = false;
+  const FINE = Q.fine ?? (Q.low ? 0 : Q.shadow > 2048 ? 520 : 330); let fineBusy = false, vecAsked = false;
   const chunks = new Map(); let busy = 0, shadeBusy = false, shadeWant = null, shadowPos = new V3(1e9), shadowDirty = true, hiBusy = 0;
   const askShade = s => { if (!W) return; if (shadeBusy) { shadeWant = s; return; } shadeBusy = true; const h = Math.hypot(s.dir.x, s.dir.z) || 1; W.postMessage({ t: 'shadow', dx: s.dir.x / h, dz: s.dir.z / h, tan: Math.tan(Math.max(s.alt, .35) * Math.PI / 180) }); };
   const onMsg = ({ data: d }) => {
@@ -360,6 +364,7 @@ export async function createWorld(renderer, scene, quality, progress) {
   const api = {
     groundAt, surfAt, index, lmMat, Solid, sun, groundT,
     get ready() { return chunks.size - busy; },
+    get settled() { return near.settled && !fineBusy && !hiBusy && !busy; },
     setTime(hour, xmas = false) {
       U.uSnow.value = xmas ? 1 : 0; const s = sunState = sunAt(hour, xmas); let i = 0; while (i < KEY.length - 2 && s.alt > KEY[i + 1][0]) i++;
       const a = KEY[i], b = KEY[i + 1], t = Math.min(Math.max((s.alt - a[0]) / (b[0] - a[0]), 0), 1), mix = j => a[j].map((v, k) => v + (b[j][k] - v) * t);

@@ -42,7 +42,7 @@ const PLAN = {
 
 export function createNear({ renderer, scene, Q, U, atmo, bMat, tMat, tDepth, crown, treeC, chunks, post, groundAt, groundU }) {
   const low = !!Q.low, high = Q.shadow > 2048, cfg = low ? { size: [380, 0], px: [1024, 0], Rn: 280, R1: 0, R2: 130, cars: 40, max: 500 } : high ? { size: [420, 1500], px: [2048, 4096], Rn: 750, R1: 150, R2: 460, cars: 170, max: 6000 } : { size: [400, 1200], px: [2048, 2048], Rn: 560, R1: 100, R2: 330, cars: 110, max: 3500 };
-  if (Q.cars !== undefined) cfg.cars = Q.cars;
+  Object.assign(cfg, Q.near);      // der Film stellt groessere Umkreise ein
   const RG = Math.max(...cfg.size) * .8 + (low ? 260 : 420);
 
   // ---------- Bodenplan ----------
@@ -74,7 +74,7 @@ export function createNear({ renderer, scene, Q, U, atmo, bMat, tMat, tDepth, cr
     fHead: 'varying vec4 vC; varying vec3 vL;', fColor: 'diffuseColor.rgb = mix(vC.rgb, vec3(.6, .65, .72), uSnow * smoothstep(1.3, 1.45, vL.y) * .8);',
     fOut: `if (vC.a > 1. && vL.y > .55 && vL.y < .8 && abs(vL.z) > .45) { if (vL.x > 2.15) outgoingLight += vec3(1., .92, .75) * (.25 + 5. * uNight); else if (vL.x < -2.15) outgoingLight += vec3(.8, .02, .01) * (.3 + 2.5 * uNight); }` });
   const inst = (geo, mat, max, attrs) => { const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); for (const [k, n] of Object.entries(attrs)) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(max * n), n).setUsage(THREE.DynamicDrawUsage)); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = !low; scene.add(m); return m; };
-  const parked = inst(car, carMat, low ? 1 : 3000, { aI: 4, aK: 1 }), moving = inst(car, carMat, Math.max(cfg.cars, 1), { aI: 4, aK: 1 });
+  const MP = low ? 0 : Math.round(cfg.Rn * 6), parked = inst(car, carMat, Math.max(MP, 1), { aI: 4, aK: 1 }), moving = inst(car, carMat, Math.max(cfg.cars, 1), { aI: 4, aK: 1 });
   const upload = (m, n) => { m.geometry.instanceCount = n; for (const k in m.geometry.attributes) { const a = m.geometry.attributes[k]; if (a.isInstancedBufferAttribute) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } } };
 
   // Verkehr: Autos fahren Strassenzuege ab und biegen an deren Ende in den geradesten Anschluss
@@ -97,15 +97,17 @@ export function createNear({ renderer, scene, Q, U, atmo, bMat, tMat, tDepth, cr
       const off = r.one ? (r.k < 1 ? (c.lane * 3 | 0) * 3.4 - 3.4 : r.k < 3 ? (c.lane < .5 ? -1.6 : 1.6) : 0) : [2.8, 2.6, 2.4, 2.2, 1.8, 1.1, 1.3][r.k], tx = P[j * 2 - 2] + (P[j * 2] - P[j * 2 - 2]) * t - uz / l * off, tz = P[j * 2 - 1] + (P[j * 2 + 1] - P[j * 2 - 1]) * t + ux / l * off;
       if (Math.hypot(tx - p.x, tz - p.z) > cfg.Rn * 1.7) { place(c, p); continue; }
       const a = Math.atan2(uz, ux); if (c.dir === null) { c.dir = a; c.x = tx; c.z = tz; } const da = Math.atan2(Math.sin(a - c.dir), Math.cos(a - c.dir)), g = Math.min(1, dt * 5); c.dir += da * g; c.x += (tx - c.x) * Math.min(1, dt * 9); c.z += (tz - c.z) * Math.min(1, dt * 9);
-      I[n * 4] = c.x - moving.position.x; I[n * 4 + 1] = groundAt(c.x, c.z) + .05; I[n * 4 + 2] = c.z - moving.position.z; I[n * 4 + 3] = c.dir; K[n++] = c.h;
+      I[n * 4] = c.x - moving.position.x; I[n * 4 + 1] = groundAt(c.x, c.z) + .05; I[n * 4 + 2] = c.z - moving.position.z; I[n * 4 + 3] = c.dir; K[n] = c.h;
+      const hx = Math.cos(c.dir), hz = Math.sin(c.dir), f = ((p.x - c.x) * hx + (p.z - c.z) * hz) / (Math.hypot(p.x - c.x, p.y - I[n * 4 + 1], p.z - c.z) || 1); for (const g of [1, -1]) { const o = (n * 2 + (g < 0)) * 3, w = Math.min(1, Math.max(0, f * g + .25) * 1.6); bP[o] = I[n * 4] + hx * g * 2.3; bP[o + 1] = I[n * 4 + 1]; bP[o + 2] = I[n * 4 + 2] + hz * g * 2.3; bC.set(g > 0 ? [w, w * .93, w * .78] : [w * .8, w * .05, w * .03], o); } n++;
     }
-    upload(moving, n);
+    upload(moving, n); beams.geometry.setDrawRange(0, n * 2); beams.geometry.attributes.position.needsUpdate = beams.geometry.attributes.c.needsUpdate = true;
   };
 
   // ---------- Laternen, Hecken ----------
   const pole = new THREE.BufferGeometry(); { const A = new THREE.BoxGeometry(.16, 7.4, .16).translate(0, 3.7, 0).toNonIndexed(), B = new THREE.BoxGeometry(.9, .16, .3).translate(0, 7.4, 0).toNonIndexed(); for (const k of ['position', 'normal']) pole.setAttribute(k, new THREE.Float32BufferAttribute([...A.attributes[k].array, ...B.attributes[k].array], 3)); }
   const lampMat = atmo(new THREE.MeshLambertMaterial({ color: 0x8b9290 }), { key: 'pole', vHead: 'attribute vec3 aI;', vPos: 'vec3 transformed = position + aI;' }), lamps = inst(pole, lampMat, 1, { aI: 3 });
-  const glow = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: U, vertexShader: 'uniform float uNight; varying float vA; void main(){ vec4 m = modelViewMatrix * vec4(position + vec3(0., 7.2, 0.), 1.); float p = 1500. / -m.z; vA = clamp(p, .15, 1.) * uNight; gl_PointSize = clamp(p, 2.5, 46.); gl_Position = projectionMatrix * m; }', fragmentShader: 'varying float vA; void main(){ float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vec3(1., .72, .38) * vA * (exp(-r * r * 6.) * .6 + smoothstep(.3, .1, r)) * step(r, 1.), 1.); }' })); glow.frustumCulled = false; scene.add(glow);
+  const spark = (dy, size) => { const m = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: U, vertexShader: `attribute vec3 c; uniform float uNight; varying vec3 vA; void main(){ vec4 m = modelViewMatrix * vec4(position + vec3(0., ${dy}, 0.), 1.); float p = ${size}. / -m.z; vA = c * clamp(p, .15, 1.) * uNight; gl_PointSize = clamp(p, 2.5, 90.); gl_Position = projectionMatrix * m; }`, fragmentShader: 'varying vec3 vA; void main(){ float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vA * (exp(-r * r * 7.) * .75 + smoothstep(.22, .06, r)) * step(r, 1.), 1.); }' })); m.frustumCulled = false; scene.add(m); return m; };
+  const glow = spark('7.65', 3000), beams = spark('.75', 1500), bP = new Float32Array(cfg.cars * 6), bC = new Float32Array(cfg.cars * 6); for (const [k, a] of [['position', bP], ['c', bC]]) beams.geometry.setAttribute(k, new THREE.BufferAttribute(a, 3).setUsage(THREE.DynamicDrawUsage));      // Laternen; Scheinwerfer und Ruecklichter
   let hedges = null;
 
   // ---------- Baeume: fein, mittel; die Kacheln zeigen im selben Kreis nichts ----------
@@ -130,6 +132,7 @@ export function createNear({ renderer, scene, Q, U, atmo, bMat, tMat, tDepth, cr
   let reg = null, busy = false, ready = false;
   return {
     start() { ready = true; },
+    get settled() { return ready && !busy && !!reg && !rts.some(t => t && t.stale); },
     reset() { busy = false; },
     treesChanged() { at.x = 1e9; },
     onNear(o) {
@@ -139,9 +142,9 @@ export function createNear({ renderer, scene, Q, U, atmo, bMat, tMat, tDepth, cr
       pm[1].geometry.dispose(); pm[2].geometry.dispose(); pm[0].geometry = sh(0, c0); pm[1].geometry = sh(c0, c1 - c0); pm[2].geometry = sh(c0, c2 - c0); pm.forEach(m => { m.visible = true; }); for (const t of rts) if (t) t.stale = true;
       if (hedges) { scene.remove(hedges); hedges.geometry.dispose(); hedges = null; }
       if (o.m.ind.length) { const g = new THREE.BufferGeometry(), b = (A, s, z) => new THREE.BufferAttribute(A, s, z); g.setAttribute('position', b(o.m.pos, 4)); g.setAttribute('normal', b(o.m.nor, 4, true)); g.setAttribute('color', b(o.m.col, 4, true)); g.setAttribute('aB', b(o.m.aux, 2)); g.setIndex(b(o.m.ind, 1)); hedges = new THREE.Mesh(g, bMat); hedges.frustumCulled = false; hedges.scale.setScalar(.1); hedges.position.set(o.cx, 0, o.cz); hedges.receiveShadow = true; hedges.castShadow = !low; scene.add(hedges); }
-      const nP = Math.min(o.cars.length / 5, low ? 0 : 3000), I = parked.geometry.attributes.aI.array, K = parked.geometry.attributes.aK.array; for (let i = 0; i < nP; i++) { const q = i * 5; I[i * 4] = o.cars[q] - o.cx; I[i * 4 + 1] = o.cars[q + 1] + .02; I[i * 4 + 2] = o.cars[q + 2] - o.cz; I[i * 4 + 3] = o.cars[q + 3]; K[i] = o.cars[q + 4] * .999; } parked.position.set(o.cx, 0, o.cz); upload(parked, nP);
-      moving.position.set(o.cx, 0, o.cz);
-      const L = o.lamps, g = lamps.geometry; for (let i = 0; i < L.length; i += 3) { L[i] -= o.cx; L[i + 2] -= o.cz; } g.dispose(); g.setAttribute('aI', new THREE.InstancedBufferAttribute(L, 3)); g.instanceCount = low ? 0 : L.length / 3; lamps.position.set(o.cx, 0, o.cz); glow.geometry.dispose(); glow.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(L, 3)); glow.position.set(o.cx, 0, o.cz);
+      const nP = Math.min(o.cars.length / 5, MP), I = parked.geometry.attributes.aI.array, K = parked.geometry.attributes.aK.array; for (let i = 0; i < nP; i++) { const q = i * 5; I[i * 4] = o.cars[q] - o.cx; I[i * 4 + 1] = o.cars[q + 1] + .02; I[i * 4 + 2] = o.cars[q + 2] - o.cz; I[i * 4 + 3] = o.cars[q + 3]; K[i] = o.cars[q + 4] * .999; } parked.position.set(o.cx, 0, o.cz); upload(parked, nP);
+      moving.position.set(o.cx, 0, o.cz); beams.position.copy(moving.position);
+      const L = o.lamps, g = lamps.geometry; for (let i = 0; i < L.length; i += 3) { L[i] -= o.cx; L[i + 2] -= o.cz; } g.dispose(); g.setAttribute('aI', new THREE.InstancedBufferAttribute(L, 3)); g.instanceCount = low ? 0 : L.length / 3; lamps.position.set(o.cx, 0, o.cz); glow.geometry.dispose(); glow.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(L, 3)).setAttribute('c', new THREE.BufferAttribute(new Float32Array(L.length).map((_, i) => [1, .72, .38][i % 3]), 3)); glow.position.set(o.cx, 0, o.cz);
       setRoads(o.traffic);
     },
     update(cam, dt) {
@@ -151,7 +154,7 @@ export function createNear({ renderer, scene, Q, U, atmo, bMat, tMat, tDepth, cr
       if (!busy && (!reg || Math.hypot(p.x - reg.cx, p.z - reg.cz) > (low ? 160 : 230))) { busy = true; post({ t: 'near', x: Math.round(p.x + fwd.x * 90), z: Math.round(p.z + fwd.z * 90), R: RG, Rn: cfg.Rn, fine: !low }); }
       if (!reg) return;
       for (let i = 0; i < 2; i++) { const t = rts[i]; if (!t) continue; const x = p.x + fwd.x * t.s * .3, z = p.z + fwd.z * t.s * .3; if (t.stale || Math.hypot(x - t.at.x, z - t.at.y) > t.s * .09) { drawPlan(t, x, z, i); break; } }
-      glow.visible = U.uNight.value > .03; drive(p, dt);
+      glow.visible = beams.visible = U.uNight.value > .03; drive(p, dt);
     },
   };
 }
