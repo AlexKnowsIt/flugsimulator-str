@@ -140,7 +140,17 @@ function decode(b) {
   const fx = take(Int32Array, n), fy = take(Int32Array, n), dx = take(Int16Array, m), dy = take(Int16Array, m), kind = take(Uint8Array, n), fl = take(Uint8Array, n), np = take(Uint8Array, n);
   const off = new Uint32Array(n + 1), P = new Float32Array((n + m) * 2), box = new Float32Array(n * 4);
   for (let i = 0, k = 0, d = 0; i < n; i++) { let x = fx[i], y = fy[i], x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; off[i] = k; for (let j = 0; j < np[i]; j++) { if (j) { x += dx[d]; y += dy[d++]; } const X = x * .2, Z = -y * .2; P[k++] = X; P[k++] = Z; x0 = Math.min(x0, X); x1 = Math.max(x1, X); z0 = Math.min(z0, Z); z1 = Math.max(z1, Z); } box.set([x0, x1, z0, z1], i * 4); off[i + 1] = k; }
-  vec = { n, kind, fl, off, P, box };
+  vec = { n, kind, fl, off, P, box }; vec.lamps = allLamps();
+}
+/** Alle Laternen der Karte, kartierte und entlang bebauter Strassen ergaenzte: ihr Licht soll schon von weitem zu sehen sein. */
+function allLamps() {
+  const { n: N, kind, fl, off, P } = vec, o = [], put = (x, z) => { if (Math.abs(x) < 10200 && z < 10200 && z > -17900) o.push(x, bil(ground, x, z), z); };
+  for (let i = 0; i < N; i++) {
+    const k = kind[i], f = fl[i], a = off[i], b = off[i + 1]; if (k === 50) { put(P[a], P[a + 1]); continue; } if (!(f & 2) || k < 2 || k > 7) continue;
+    const hw = HW[k] * (f & 1 && k < 5 ? .8 : 1), G = rnd(i * 7919 + 13); let l = 0; for (let j = a + 2; j < b; j += 2) l += Math.hypot(P[j] - P[j - 2], P[j + 1] - P[j - 1]); if (l < 24) continue;
+    let s = 0, nl = 8 + G() * 10, side = G() < .5 ? 1 : -1; for (let j = a; j + 2 < b; j += 2) { const L = Math.hypot(P[j + 2] - P[j], P[j + 3] - P[j + 1]) || 1, ux = (P[j + 2] - P[j]) / L, uz = (P[j + 3] - P[j + 1]) / L; for (; nl < s + L; nl += 32) { const d = nl - s, e = (hw + .7) * side; put(P[j] + ux * d - uz * e, P[j + 1] + uz * d + ux * e); side = -side; } s += L; }
+  }
+  return new Float32Array(o);
 }
 const LAYER = k => k >= 50 ? 0 : k >= 40 ? { 40: 0, 44: 1, 45: 2, 43: 2, 41: 3, 42: 3 }[k] : k >= 20 ? 6 : k === 15 ? 20 : k >= 9 ? 5 - (k === 12 || k === 14) : 18 - k;
 function near(cx, cz, R, Rn, fine) {
@@ -152,7 +162,7 @@ function near(cx, cz, R, Rn, fine) {
   const M = mesh(1 << 14), cars = [], lamps = [], traffic = [], rn = rnd(7), inR = (x, z, r) => Math.abs(x - cx) < r && Math.abs(z - cz) < r;
   for (const i of sel) {
     const k = kind[i], f = fl[i], a = off[i], n = (off[i + 1] - a) / 2, X = j => P[a + j * 2], Z = j => P[a + j * 2 + 1], G = rnd(i * 7919 + 13);
-    if (k === 50) { if (inR(X(0), Z(0), Rn)) lamps.push(X(0), bil(ground, X(0), Z(0)), Z(0)); continue; }
+    if (k === 50) continue;
     if (k >= 40) {
       const poly = []; for (let j = 0; j < n; j++) poly.push([X(j), Z(j)]); let ux = 1, uz = 0, v0 = 0, ph = 0;
       if (k === 45) { let L = 0; for (let j = 0; j < n; j++) { const q = poly[(j + 1) % n], l = Math.hypot(q[0] - poly[j][0], q[1] - poly[j][1]); if (l > L) { L = l; ux = (q[0] - poly[j][0]) / l; uz = (q[1] - poly[j][1]) / l; } } ph = ((cx * ux + cz * uz) % 2.5 + 2.5) % 2.5; v0 = 1e9; for (const q of poly) v0 = Math.min(v0, -(q[0] - cx) * uz + (q[1] - cz) * ux);
@@ -174,13 +184,13 @@ function near(cx, cz, R, Rn, fine) {
     }
     if (k <= 6 && n > 1 && l > 25) traffic.push(k, f, n, ...P.subarray(a, a + n * 2));
     if (!(f & 2) || k < 2 || k > 7 || l < 24) continue;
-    // Laternen und parkende Autos entlang bebauter Strassen
-    let s = 0, nl = 8 + G() * 10, nc = 11, sideL = G() < .5 ? 1 : -1;
+    // Parkende Autos entlang bebauter Strassen
+    let s = 0, nc = 11;
     for (let j = 0; j + 1 < n; j++) { const L = Math.hypot(X(j + 1) - X(j), Z(j + 1) - Z(j)) || 1, ux = (X(j + 1) - X(j)) / L, uz = (Z(j + 1) - Z(j)) / L, on = inR(X(j), Z(j), Rn + 100);
-      for (; nl < s + L; nl += 32) { if (on) { const d = nl - s, x = X(j) + ux * d - uz * (hw + .7) * sideL, z = Z(j) + uz * d + ux * (hw + .7) * sideL; if (inR(x, z, Rn)) lamps.push(x, bil(ground, x, z), z); } sideL = -sideL; }
       for (; nc < s + L; nc += 6) if (fine && k >= 4 && nc < l - 11) for (const g of [1, -1]) { const a = G(), b = G(); if (a > (k > 4 ? .42 : .2) || !on) continue; const d = nc - s, x = X(j) + ux * d - uz * (hw - .75) * g, z = Z(j) + uz * d + ux * (hw - .75) * g; if (inR(x, z, Rn)) cars.push(x, bil(ground, x, z), z, Math.atan2(uz * g, ux * g), b); }
       s += L; }
   }
+  if (fine) for (let i = 0, L = vec.lamps; i < L.length; i += 3) if (inR(L[i], L[i + 2], Rn)) lamps.push(L[i], L[i + 1], L[i + 2]);
   while (cut.length < 2) cut.push(ind.length); cut.push(ind.length);
   return { cx, cz, F: F.slice(0, vn * 3), S: S.slice(0, vn * 4), T: T.slice(0, vn * 4), ind: new Uint32Array(ind), cut, m: M.done(), cars: new Float32Array(cars), lamps: new Float32Array(lamps), traffic: new Float32Array(traffic) };
 }
@@ -214,7 +224,7 @@ function shadow(dx, dz, tan) {
 onmessage = ({ data: d }) => {
   if (d.t === 'init') { ({ H, HN, C, N, NR, ground, surf, bld, idx, trees, canopy, cN } = d); CS = 2 * H / C; const o = []; let s = 0; for (const n of d.cnt) { o.push(s); s += n; } treeOff = { n: d.cnt, o, total: s }; return; }
   if (d.t === 'shadow') { const o = shadow(d.dx, d.dz, d.tan); return postMessage({ t: 'shadow', o }, [o.buffer]); }
-  if (d.t === 'vec') { decode(d.b); return postMessage({ t: 'vec' }); }
+  if (d.t === 'vec') { decode(d.b); return postMessage({ t: 'vec', lamps: vec.lamps }); }
   if (d.t === 'near') { const o = near(d.x, d.z, d.R, d.Rn, d.fine); return postMessage({ t: 'near', o }, [o.F.buffer, o.S.buffer, o.T.buffer, o.ind.buffer, ...Object.values(o.m).map(a => a.buffer), o.cars.buffer, o.lamps.buffer, o.traffic.buffer]); }
   if (d.t === 'fine') { const b = buildings(d.r, d.c, true); return postMessage({ t: 'fine', r: d.r, c: d.c, b }, [b.pos.buffer, b.nor.buffer, b.col.buffer, b.aux.buffer, b.ind.buffer]); }
   const b = buildings(d.r, d.c), tr = treeChunk(d.r, d.c);
